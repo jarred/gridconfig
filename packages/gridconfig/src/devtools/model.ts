@@ -187,6 +187,24 @@ export function parseDebug(raw: string, hostName: string): DebugInfo | null {
 	}
 }
 
+/**
+ * The debug data of the variant that the grid element selects with `data-grid-variant`. Without
+ * the attribute, with "default", or with a name that the layout does not have, the default layout
+ * applies. `unknown` is the name when the layout does not have it.
+ */
+export function selectVariant(
+	info: DebugInfo,
+	variant: string | null
+): { info: DebugInfo; variant: string | null; unknown: string | null } {
+	const own = variant !== null ? info.variants?.[variant] : undefined;
+	if (own) return { info: { ...info, steps: own.steps }, variant, unknown: null };
+	return {
+		info,
+		variant: null,
+		unknown: variant !== null && variant !== 'default' ? variant : null
+	};
+}
+
 export type Finding = { level: 'error' | 'warning' | 'info'; message: string };
 
 export type DomFacts = {
@@ -200,6 +218,10 @@ export type DomFacts = {
 	mapped: string[];
 	container: 'size' | 'inline-size' | null;
 	warnings: string[];
+	/** A `data-grid-variant` that the layout does not have. */
+	unknownVariant?: string | null;
+	/** The names of the variants of the layout, when known. */
+	variants?: string[];
 };
 
 /** Problems with the way the page uses the layout. */
@@ -239,6 +261,11 @@ export function diagnose(f: DomFacts): Finding[] {
 	}
 	for (const name of f.mapped)
 		if (!used.has(name)) out.push({ level: 'info', message: `No element uses area "${name}".` });
+	if (f.unknownVariant)
+		out.push({
+			level: 'warning',
+			message: `The layout has no variant "${f.unknownVariant}", so the default layout applies.${f.variants?.length ? ` Its variants: ${f.variants.join(', ')}.` : ' It has no variants.'}`
+		});
 	for (const w of f.warnings) out.push({ level: 'warning', message: w });
 	return out;
 }

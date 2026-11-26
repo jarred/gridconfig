@@ -1,9 +1,23 @@
-import { GAP_PROPERTY, PADDING_PROPERTY, STEP_PROPERTY, attributes } from './attributes.ts';
+import {
+	GAP_PROPERTY,
+	PADDING_PROPERTY,
+	STEP_PROPERTY,
+	VARIANT_PROPERTY,
+	attributes
+} from './attributes.ts';
 import { DEBUG_PROPERTY } from './debug.ts';
-import { LayoutError } from './errors.ts';
+import { LayoutError, inVariant } from './errors.ts';
 import { flowDeclarations } from './flow.ts';
 import { inLayer, resolveLayer } from './layer.ts';
-import type { CompileOptions, CompiledLayout, DebugInfo, Layout, Step, Warning } from './types.ts';
+import type {
+	CompileOptions,
+	CompiledLayout,
+	DebugInfo,
+	DebugStep,
+	Layout,
+	Step,
+	Warning
+} from './types.ts';
 import { analyseCascade, sizeText, stepLabel } from './cascade.ts';
 import { conditionCss, conditionInParens, conditionKey, intersect, limitBefore } from './query.ts';
 import { splitTerms } from './values.ts';
@@ -148,10 +162,19 @@ function validate(
 		});
 }
 
-function build(layout: Layout, options: CompileOptions): CompiledLayout {
-	const { name, steps } = layout;
-	const layer = resolveLayer(options.layer);
-	const sel = `[${attributes.layout}="${name}"]`;
+/** The default layout, or one variant: its own steps and the selector of its grid element. */
+type Body = {
+	variant?: string;
+	steps: Step[];
+	sel: string;
+	emit: Emitted[];
+	/** The area names that the area maps of this body use. */
+	names: Set<string>;
+	warnings: Warning[];
+};
+
+/** Checks one body and calculates what each step writes. */
+function analyse(layout: Layout, steps: Step[], sel: string, variant: string | undefined): Body {
 	const path = (i: number, key: string): Path => (i === 0 ? [key] : [steps[i].key!, key]);
 
 	const emit: Emitted[] = steps.map((s, i) => ({
@@ -178,58 +201,6 @@ function build(layout: Layout, options: CompileOptions): CompiledLayout {
 				]);
 	});
 
-	// A step that sets an entry writes all of its properties: more than one step can match at the
-	// same time, so an entry must win in full or not at all.
-	const flowRules = (step: Step, indent = '') =>
-		Object.entries(step.flow ?? {}).map(([area, entry]) =>
-			block(`${sel} > [${attributes.area}="${area}"]`, flowDeclarations(entry), indent)
-		);
-
-	const hostRule = (debug?: DebugInfo) => {
-		// JSON.stringify twice: the result is a JSON string, which is also a valid CSS string.
-		const data = debug ? ` ${DEBUG_PROPERTY}: ${JSON.stringify(JSON.stringify(debug))};` : '';
-		return `[${attributes.host}="${name}"] { container: ${name} / ${layout.container};${data} }`;
-	};
-	const css: string[] = [
-		hostRule(),
-		block(sel, declarations(emit[0], steps[0])),
-		...[...names].map((n) => `${sel} > [${attributes.area}="${n}"] { grid-area: ${n}; }`),
-		...flowRules(steps[0])
-	];
-
-	steps.forEach((step, i) => {
-		if (i === 0) return;
-		const body = declarations(emit[i], step);
-		const rules = [block(sel, body, '  '), ...flowRules(step, '  ')];
-		css.push(`@container ${name} ${conditionCss(step.when!)} {\n${rules.join('\n')}\n}`);
-	});
-
-	// A step that sets `areas` hides every name its map lacks, for as long as it is the active
-	// map. A later `display: none` can't be undone, so the range is exclusive: this step matches
-	// and no later `areas` step does.
-	// These rules never go in a layer: `!important` reverses the order of layers, and an unlayered
-	// `!important` rule beats every normal rule, layered or not.
-	const hide: string[] = [];
-	steps.forEach((step, i) => {
-		if (!step.areas) return;
-		const present = new Set(step.areas.flat());
-		const absent = [...names].filter((n) => !present.has(n));
-		if (!absent.length) return;
-
-		const later = steps.slice(i + 1).filter((s) => s.areas);
-		// A step with one clause is a list of parts joined by `and`, so it needs no extra ().
-		const own = !step.when
-			? []
-			: [step.when.length === 1 ? conditionCss(step.when) : conditionInParens(step.when)];
-		const when = [...own, ...later.map(negated)];
-		const target =
-			absent.length === 1
-				? `[${attributes.area}="${absent[0]}"]`
-				: `:is(${absent.map((n) => `[${attributes.area}="${n}"]`).join(', ')})`;
-		const rule = `${sel} > ${target} { display: none !important; }`;
-		hide.push(when.length ? `@container ${name} ${when.join(' and ')} {\n  ${rule}\n}` : rule);
-	});
-
 	if (layout.container === 'inline-size')
 		steps.forEach((step, i) => {
 			for (const key of ['cols', 'rows', 'gap', 'padding', 'css'] as const) {
@@ -242,22 +213,137 @@ function build(layout: Layout, options: CompileOptions): CompiledLayout {
 			}
 		});
 
+	return { variant, steps, sel, emit, names, warnings };
+}
+
+const debugSteps = (body: Body): DebugStep[] =>
+	body.steps.map((s, i) => {
+		const e = body.emit[i];
+		return {
+			key: s.key ?? null,
+			...(s.when && { when: s.when }),
+			...(e.cols && { cols: e.cols }),
+			...(e.rows && { rows: e.rows }),
+			...(e.gap !== undefined && { gap: e.gap }),
+			...(e.padding !== undefined && { padding: e.padding }),
+			...(e.areas && { areas: e.areas }),
+			...(s.flow && { flow: s.flow })
+		};
+	});
+
+function build(layout: Layout, options: CompileOptions): CompiledLayout {
+	const { name } = layout;
+	const layer = resolveLayer(options.layer);
+	const grid = `[${attributes.layout}="${name}"]`;
+	const variants = layout.variants ?? [];
+	const variantAttr = (v: string) => `[${attributes.variant}="${v}"]`;
+	// The default layout applies when the grid element has no variant, or a name that the layout
+	// does not have. `:where()` keeps the specificity of each selector the same as `grid`, so the
+	// variants change nothing for the CSS of the page.
+	const defaultSel = variants.length
+		? `${grid}:not(:where(${variants.map((v) => variantAttr(v.name)).join(', ')}))`
+		: grid;
+
+	const bodies: Body[] = [
+		analyse(layout, layout.steps, defaultSel, undefined),
+		...variants.map((v) =>
+			inVariant(v.name, () =>
+				analyse(layout, v.steps, `${grid}:where(${variantAttr(v.name)})`, v.name)
+			)
+		)
+	];
+	const warnings: Warning[] = bodies.flatMap((b) =>
+		b.variant === undefined
+			? b.warnings
+			: b.warnings.map((w) => ({
+					message: `Variant "${b.variant}": ${w.message}`,
+					path: ['variants', b.variant!, ...w.path]
+				}))
+	);
+
+	// Every area name of the layout. A body hides each name that its active map does not have,
+	// also a name that only another variant uses.
+	const names = new Set(bodies.flatMap((b) => [...b.names]));
+
+	// A step that sets an entry writes all of its properties: more than one step can match at the
+	// same time, so an entry must win in full or not at all.
+	const flowRules = (body: Body, step: Step, indent = '') =>
+		Object.entries(step.flow ?? {}).map(([area, entry]) =>
+			block(`${body.sel} > [${attributes.area}="${area}"]`, flowDeclarations(entry), indent)
+		);
+	const baseBlock = (body: Body) => {
+		const d = declarations(body.emit[0], body.steps[0]);
+		// Each layout sets it, so a nested layout never gets the variant of its parent.
+		d.push(`${VARIANT_PROPERTY}: ${body.variant ?? 'default'};`);
+		return block(body.sel, d);
+	};
+	const stepBlocks = (body: Body) =>
+		body.steps.slice(1).map((step, j) => {
+			const rules = [
+				block(body.sel, declarations(body.emit[j + 1], step), '  '),
+				...flowRules(body, step, '  ')
+			];
+			return `@container ${name} ${conditionCss(step.when!)} {\n${rules.join('\n')}\n}`;
+		});
+
+	const hostRule = (debug?: DebugInfo) => {
+		// JSON.stringify twice: the result is a JSON string, which is also a valid CSS string.
+		const data = debug ? ` ${DEBUG_PROPERTY}: ${JSON.stringify(JSON.stringify(debug))};` : '';
+		return `[${attributes.host}="${name}"] { container: ${name} / ${layout.container};${data} }`;
+	};
+	const [main, ...others] = bodies;
+	const css: string[] = [
+		hostRule(),
+		baseBlock(main),
+		...[...names].map((n) => `${grid} > [${attributes.area}="${n}"] { grid-area: ${n}; }`),
+		...flowRules(main, main.steps[0]),
+		...stepBlocks(main),
+		...others.flatMap((body) => [
+			baseBlock(body),
+			...flowRules(body, body.steps[0]),
+			...stepBlocks(body)
+		])
+	];
+
+	// A step that sets `areas` hides every name its map lacks, for as long as it is the active
+	// map. A later `display: none` can't be undone, so the range is exclusive: this step matches
+	// and no later `areas` step does.
+	// These rules never go in a layer: `!important` reverses the order of layers, and an unlayered
+	// `!important` rule beats every normal rule, layered or not.
+	const hide: string[] = [];
+	for (const body of bodies)
+		body.steps.forEach((step, i) => {
+			if (!step.areas) return;
+			const present = new Set(step.areas.flat());
+			const absent = [...names].filter((n) => !present.has(n));
+			if (!absent.length) return;
+
+			const later = body.steps.slice(i + 1).filter((s) => s.areas);
+			// A step with one clause is a list of parts joined by `and`, so it needs no extra ().
+			const own = !step.when
+				? []
+				: [step.when.length === 1 ? conditionCss(step.when) : conditionInParens(step.when)];
+			const when = [...own, ...later.map(negated)];
+			const target =
+				absent.length === 1
+					? `[${attributes.area}="${absent[0]}"]`
+					: `:is(${absent.map((n) => `[${attributes.area}="${n}"]`).join(', ')})`;
+			const rule = `${body.sel} > ${target} { display: none !important; }`;
+			hide.push(when.length ? `@container ${name} ${when.join(' and ')} {\n  ${rule}\n}` : rule);
+		});
+
 	const debug: DebugInfo | undefined = options.debug
 		? {
 				v: 2,
 				name,
 				container: layout.container,
 				areas: [...names],
-				steps: steps.map((s, i) => ({
-					key: s.key ?? null,
-					...(s.when && { when: s.when }),
-					...(emit[i].cols && { cols: emit[i].cols }),
-					...(emit[i].rows && { rows: emit[i].rows }),
-					...(emit[i].gap !== undefined && { gap: emit[i].gap }),
-					...(emit[i].padding !== undefined && { padding: emit[i].padding }),
-					...(emit[i].areas && { areas: emit[i].areas }),
-					...(s.flow && { flow: s.flow })
-				})),
+				steps: debugSteps(main),
+				...(others.length && {
+					variants: Object.fromEntries(
+						others.map((b) => [b.variant!, { areas: [...b.names], steps: debugSteps(b) }])
+					)
+				}),
 				warnings: warnings.map((w) => w.message)
 			}
 		: undefined;
@@ -273,6 +359,7 @@ function build(layout: Layout, options: CompileOptions): CompiledLayout {
 		css: output,
 		layer,
 		areas: [...names],
+		...(variants.length && { variants: variants.map((v) => v.name) }),
 		warnings,
 		...(debug && { debug })
 	};

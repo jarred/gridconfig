@@ -2,7 +2,9 @@
 export const attributes = {
 	host: 'data-grid-host',
 	layout: 'data-grid-layout',
-	area: 'data-grid-area'
+	area: 'data-grid-area',
+	/** On the grid element: the name of the variant that applies. */
+	variant: 'data-grid-variant'
 } as const;
 
 /**
@@ -10,6 +12,12 @@ export const attributes = {
  * query key such as "450x200". Content can target a step with `@container style(--grid-step: 450x200)`.
  */
 export const STEP_PROPERTY = '--grid-step';
+
+/**
+ * The custom property that holds the name of the variant that applies on the grid element, or
+ * "default". Content can target a variant with `@container style(--grid-variant: compact)`.
+ */
+export const VARIANT_PROPERTY = '--grid-variant';
 
 /**
  * The custom properties that hold the gap and the padding of the layout on the grid element.

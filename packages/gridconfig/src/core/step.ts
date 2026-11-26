@@ -1,6 +1,7 @@
 // The active step, for JavaScript. A step changes when the size of the host crosses a query, so
-// one ResizeObserver watches the hosts and reads `--grid-step` when a host changes size. This
-// module has no YAML parser.
+// one ResizeObserver watches the hosts and reads `--grid-step` when a host changes size. A step
+// also changes when the grid element gets another variant, so a MutationObserver watches the
+// variant attribute of each grid. This module has no YAML parser.
 import { STEP_PROPERTY, attributes } from './attributes.ts';
 
 /** The name of the event that a grid element gets when its active step changes. */
@@ -31,6 +32,8 @@ type Watched = {
 	step: string | undefined;
 	/** One entry for each call of `onStepChange`. A call can have no listener: it only wants the events. */
 	listeners: Set<{ listener?: StepListener }>;
+	/** Watches the variant attribute of the grid element. */
+	mutations?: MutationObserver;
 };
 
 type Watcher = { observer: ResizeObserver; watched: WeakMap<Element, Watched> };
@@ -74,6 +77,14 @@ function notify(entry: Watched, step: string, previous: string | null) {
 	for (const { listener } of [...entry.listeners]) listener?.(change);
 }
 
+function apply(changes: [Watched, string, string | undefined][]) {
+	for (const [entry, step, previous] of changes) {
+		entry.step = step;
+		// The first reading is the start value, not a change.
+		if (previous !== undefined) notify(entry, step, previous);
+	}
+}
+
 function watcherOf(doc: Document): Watcher | null {
 	let watcher = watchers.get(doc);
 	if (watcher) return watcher;
@@ -92,11 +103,7 @@ function watcherOf(doc: Document): Watcher | null {
 			const step = read(entry.grid);
 			if (step && step !== entry.step) changes.push([entry, step, entry.step]);
 		}
-		for (const [entry, step, previous] of changes) {
-			entry.step = step;
-			// The first reading is the start value, not a change.
-			if (previous !== undefined) notify(entry, step, previous);
-		}
+		apply(changes);
 	});
 	watcher = { observer, watched };
 	watchers.set(doc, watcher);
@@ -150,9 +157,20 @@ export function onStepChange(
 
 	let entry = watcher.watched.get(host);
 	if (!entry) {
-		entry = { grid, step: undefined, listeners: new Set() };
+		const created: Watched = { grid, step: undefined, listeners: new Set() };
+		entry = created;
 		watcher.watched.set(host, entry);
 		watcher.observer.observe(host);
+		// Another variant can change the step with no change of size. The read makes the browser
+		// apply the styles of the new variant.
+		const Mutations = grid.ownerDocument.defaultView?.MutationObserver;
+		if (Mutations) {
+			created.mutations = new Mutations(() => {
+				const step = read(grid);
+				if (step && step !== created.step) apply([[created, step, created.step]]);
+			});
+			created.mutations.observe(grid, { attributeFilter: [attributes.variant] });
+		}
 	}
 	// Each call is one subscription, also when two calls give the same function.
 	const own = { listener };
@@ -174,6 +192,7 @@ export function onStepChange(
 		watched.listeners.delete(own);
 		if (watched.listeners.size > 0) return;
 		watcher.observer.unobserve(host);
+		watched.mutations?.disconnect();
 		watcher.watched.delete(host);
 	};
 }

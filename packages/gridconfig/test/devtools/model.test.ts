@@ -9,6 +9,7 @@ import {
 	parseDebug,
 	parseTrackSizes,
 	resolve,
+	selectVariant,
 	sizeForStep,
 	snap,
 	splitTop,
@@ -190,4 +191,41 @@ areas: A
 	assert.equal(resolve(ranged, wide.w, wide.h).step, index('16/9'));
 	assert.ok(wide.w / wide.h >= 16 / 9);
 	assert.deepEqual(thresholds(ranged), { w: [600, 900], h: [] });
+});
+
+test('selectVariant gives the steps of the variant on the grid element', () => {
+	const info = compileLayout(
+		'name: v\nareas: A\n300:\n  gap: 4\nvariants:\n  wide:\n    areas: A B\n    600:\n      gap: 8',
+		{ debug: true }
+	).debug!;
+	const wide = selectVariant(info, 'wide');
+	assert.equal(wide.variant, 'wide');
+	assert.deepEqual(
+		wide.info.steps.map((s) => s.key),
+		[null, '600']
+	);
+	assert.equal(resolve(wide.info, 700, 100).gap, '8px');
+	for (const name of [null, 'default'])
+		assert.deepEqual(selectVariant(info, name), { info, variant: null, unknown: null });
+	assert.deepEqual(selectVariant(info, 'nope'), { info, variant: null, unknown: 'nope' });
+});
+
+test('diagnose warns about a variant that the layout does not have', () => {
+	const facts = {
+		hostSize: { w: 100, h: 100 },
+		hasGrid: true,
+		children: [],
+		known: [],
+		mapped: [],
+		container: 'inline-size' as const,
+		warnings: []
+	};
+	const message = (f: object) =>
+		diagnose({ ...facts, ...f }).find((x) => x.message.includes('variant'))?.message;
+	assert.equal(
+		message({ unknownVariant: 'big', variants: ['wide', 'tall'] }),
+		'The layout has no variant "big", so the default layout applies. Its variants: wide, tall.'
+	);
+	assert.match(message({ unknownVariant: 'big', variants: [] })!, /It has no variants\./);
+	assert.equal(message({ unknownVariant: null }), undefined);
 });

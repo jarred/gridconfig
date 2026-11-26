@@ -41,6 +41,12 @@ test('renders the DOM contract and passes props to the grid element', () => {
 	assert.match(body, /id="g"/);
 });
 
+test('the variant prop goes on the grid element as data-grid-variant', () => {
+	const { body } = render(Grid, { props: { layout, variant: 'compact' } });
+	assert.match(body, /<div[^>]*data-grid-layout="card"[^>]*data-grid-variant="compact"/);
+	assert.doesNotMatch(render(Grid, { props: { layout } }).body, /data-grid-variant/);
+});
+
 test('a runtime layout writes the base and its CSS to the head', () => {
 	const { head } = render(Grid, { props: { layout } });
 	assert.match(head, /<style data-gridconfig-ssr="base:gridconfig">/);

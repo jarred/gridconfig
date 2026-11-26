@@ -21,6 +21,12 @@ test('renders the DOM contract and passes props to the grid element', () => {
 	);
 });
 
+test('the variant prop goes on the grid element as data-grid-variant', () => {
+	const html = renderToString(createElement(Grid, { layout, variant: 'compact' }));
+	assert.match(html, /<div data-grid-layout="card" data-grid-variant="compact">/);
+	assert.doesNotMatch(renderToString(createElement(Grid, { layout })), /data-grid-variant/);
+});
+
 test('a runtime layout gives its CSS and the base to React, one time each', () => {
 	const two = createElement('div', null, [
 		createElement(Grid, { key: 1, layout }),

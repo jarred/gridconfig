@@ -1,0 +1,18 @@
+{
+	"description": "data-grid-variant selects a variant. With no attribute, or a name that the layout does not have, the default layout applies.",
+	"cases": [
+		{ "size": [200, 100], "map": ["image", "text"], "gap": "0px" },
+		{ "size": [300, 100], "map": ["image text"], "cols": [100, 200] },
+		{ "size": [200, 100], "variant": "compact", "map": ["text"] },
+		{ "size": [300, 100], "variant": "compact", "map": ["text badge"], "cols": [150, 150] },
+		{
+			"size": [200, 100],
+			"variant": "featured",
+			"map": ["image image", "text text"],
+			"gap": "8px"
+		},
+		{ "size": [300, 100], "variant": "featured", "map": ["image text badge"], "gap": "8px" },
+		{ "size": [200, 100], "variant": "unknown", "map": ["image", "text"], "gap": "0px" },
+		{ "size": [300, 100], "variant": "default", "map": ["image text"], "cols": [100, 200] }
+	]
+}

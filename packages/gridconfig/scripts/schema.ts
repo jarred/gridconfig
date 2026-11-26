@@ -33,6 +33,8 @@ const TOP_LEVEL = [
 	'flow'
 ];
 const notTopLevel = `(?!(?:${[...TOP_LEVEL, 'base'].join('|')})$)`;
+/** A key of the top level that is not a query key. `variants` is one, unless a breakpoint has its name. */
+const notStep = `(?!(?:${[...TOP_LEVEL, 'variants'].join('|')})$)`;
 const RESERVED_NAMES = [
 	'none',
 	'and',
@@ -129,7 +131,7 @@ const settings = {
 
 export const schema = {
 	$schema: 'http://json-schema.org/draft-07/schema#',
-	$id: 'https://unpkg.com/@gridconfig/core/schema.json',
+	$id: 'https://unpkg.com/gridconfig/schema.json',
 	title: 'GridConfig layout',
 	description:
 		'A GridConfig layout (.grid file). The top level is the base step, which applies at every size. Each other key is a query key: a step with the settings that change from that container size.',
@@ -141,6 +143,17 @@ export const schema = {
 				'A step: the settings that change when this query key matches. A step writes only what it sets. Keys: 600 (width ≥ 600), ..600, 600..900, x400 (height), 600x400, 16/9 (ratio), landscape, portrait, or a name from breakpoints. A space is AND; a comma is OR. Height, ratio and orientation need container: size.',
 			properties: settings,
 			additionalProperties: false
+		},
+		variant: {
+			type: 'object',
+			description:
+				'A variant: a complete layout, with its own base settings and its own steps. It does not get the settings or the steps of the default layout. It shares name, container and breakpoints.',
+			properties: settings,
+			patternProperties: {
+				[`^${notStep}${query(true).slice(1)}`]: { $ref: '#/definitions/step' }
+			},
+			additionalProperties: false,
+			required: ['areas']
 		},
 		query: {
 			type: ['string', 'number'],
@@ -168,9 +181,22 @@ export const schema = {
 			propertyNames: { pattern: `^${notTopLevel}${IDENT}$` },
 			additionalProperties: { $ref: '#/definitions/query' }
 		},
+		variants: {
+			description:
+				'Other layouts for the same component and the same container sizes. The grid element selects one with data-grid-variant (the variant prop of Grid). Without it, or with a name that is not here, the top level applies.',
+			anyOf: [
+				{
+					type: 'object',
+					propertyNames: { pattern: `^(?!default$)${IDENT}$` },
+					additionalProperties: { $ref: '#/definitions/variant' }
+				},
+				// A layout from before 1.1 can have a breakpoint with the name `variants`.
+				{ $ref: '#/definitions/step' }
+			]
+		},
 		...settings
 	},
-	patternProperties: { [`^${notTopLevel}${query(true).slice(1)}`]: { $ref: '#/definitions/step' } },
+	patternProperties: { [`^${notStep}${query(true).slice(1)}`]: { $ref: '#/definitions/step' } },
 	additionalProperties: false,
 	required: ['areas']
 };

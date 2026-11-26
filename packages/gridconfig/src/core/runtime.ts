@@ -4,6 +4,7 @@ export {
 	PADDING_PROPERTY,
 	PROJECT_OPTIONS,
 	STEP_PROPERTY,
+	VARIANT_PROPERTY,
 	attributes
 } from './attributes.ts';
 export { baseCss, baseCssFor } from './base.ts';

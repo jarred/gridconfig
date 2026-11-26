@@ -29,9 +29,11 @@ for (const [mode, options] of MODES)
 				// Forward and then backward: a size must give the same result in any order.
 				const order = [...fixture.cases, ...[...fixture.cases].reverse()];
 				for (const expected of order) {
-					const measured = await resize(page, expected.size);
+					const measured = await resize(page, expected.size, expected.variant);
 					for (const p of verify(fixture.compiled.areas, expected, measured))
-						failures.push(`${expected.size.join('x')}: ${p}`);
+						failures.push(
+							`${expected.size.join('x')}${expected.variant ? ` (${expected.variant})` : ''}: ${p}`
+						);
 				}
 				await page.close();
 				assert.deepEqual([...new Set(failures)], []);

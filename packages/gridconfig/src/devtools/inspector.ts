@@ -12,6 +12,7 @@ import {
 	parseDebug,
 	parseTrackSizes,
 	resolve,
+	selectVariant,
 	stepLabel,
 	trackStarts,
 	type Finding,
@@ -278,8 +279,13 @@ export function install(): Controller | null {
 		const out: HTMLElement[] = [];
 		const name = nameOf(host);
 		const hr = host.getBoundingClientRect();
-		const info = parseDebug(getComputedStyle(host).getPropertyValue(DEBUG_PROPERTY), name);
 		const grid = host.querySelector<HTMLElement>(`:scope > [${attributes.layout}]`);
+		const data = parseDebug(getComputedStyle(host).getPropertyValue(DEBUG_PROPERTY), name);
+		// The steps of the variant that the grid element selects.
+		const selected = data
+			? selectVariant(data, grid?.getAttribute(attributes.variant) ?? null)
+			: null;
+		const info = selected?.info ?? null;
 		out.push(el('div', 'frame', { x: hr.left, y: hr.top, w: hr.width, h: hr.height }));
 
 		let resolved: Resolved | null = null;
@@ -408,6 +414,7 @@ export function install(): Controller | null {
 
 			if (resolved?.cols && !colTerms) infoItems.push(`cols ${resolved.cols}`);
 			if (resolved?.rows && !rowTerms) infoItems.push(`rows ${resolved.rows}`);
+			if (selected?.variant) infoItems.push(`variant ${selected.variant}`);
 			infoItems.push(`gap ${resolved?.gap ?? px(colGap)}`);
 			infoItems.push(`padding ${resolved?.padding ?? px(pad.t)}`);
 			if (info) {
@@ -424,7 +431,9 @@ export function install(): Controller | null {
 			known: info?.areas ?? null,
 			mapped,
 			container: info?.container ?? null,
-			warnings: info?.warnings ?? []
+			warnings: info?.warnings ?? [],
+			unknownVariant: selected?.unknown ?? null,
+			variants: Object.keys(data?.variants ?? {})
 		});
 
 		updateChrome(host, hr, info, resolved, infoItems, list);
@@ -484,6 +493,7 @@ export function install(): Controller | null {
 				attributes.host,
 				attributes.layout,
 				attributes.area,
+				attributes.variant,
 				'data-grid-debug',
 				'style',
 				'class'

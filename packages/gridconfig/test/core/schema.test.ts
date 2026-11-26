@@ -69,7 +69,11 @@ test('the schema rejects common mistakes that the compiler also rejects', () => 
 		['an unknown flow key', 'areas: A\nflow:\n  A:\n    align: center\n'],
 		['a breakpoint that uses another name', 'breakpoints:\n  md: 600..\n  lg: md\nareas: A\n'],
 		['a breakpoint named after a setting', 'breakpoints:\n  gap: 600..\nareas: A\n'],
-		['an empty part in a key', 'areas: A\n"600,":\n  gap: 8\n']
+		['an empty part in a key', 'areas: A\n"600,":\n  gap: 8\n'],
+		['a variant with no areas', 'areas: A\nvariants:\n  v:\n    gap: 4\n'],
+		['a variant named default', 'areas: A\nvariants:\n  default:\n    areas: A\n'],
+		['name in a variant', 'areas: A\nvariants:\n  v:\n    areas: A\n    name: x\n'],
+		['an unknown setting in a variant', 'areas: A\nvariants:\n  v:\n    areas: A\n    gaps: 4\n']
 	];
 	for (const [what, source] of bad) {
 		assert.equal(

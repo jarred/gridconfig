@@ -16,6 +16,11 @@ import type { CompiledLayout } from '../core/index.ts';
 export type GridProps = {
 	layout: CompiledLayout;
 	/**
+	 * The variant of the layout to use. It goes on the grid element as `data-grid-variant`.
+	 * Without it, or with a name that the layout does not have, the default layout applies.
+	 */
+	variant?: string;
+	/**
 	 * The area of this grid in the layout of its parent. It goes on the host element as
 	 * `data-grid-area`, so a nested grid needs no element around it.
 	 */
@@ -66,6 +71,7 @@ function useStyles(layout: CompiledLayout) {
 /** The host is the query container, because a grid cannot query its own size. Props go to the grid. */
 export function Grid({
 	layout,
+	variant,
 	area,
 	debug = false,
 	onStepChange,
@@ -118,7 +124,16 @@ export function Grid({
 				'data-grid-area': area,
 				'data-grid-debug': DEV && debug ? '' : undefined
 			},
-			createElement('div', { ...rest, ref: setRef, 'data-grid-layout': layout.name }, children)
+			createElement(
+				'div',
+				{
+					...rest,
+					ref: setRef,
+					'data-grid-layout': layout.name,
+					'data-grid-variant': variant
+				},
+				children
+			)
 		)
 	);
 }

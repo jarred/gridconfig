@@ -17,6 +17,7 @@
 
 	let {
 		layout,
+		variant,
 		area,
 		debug = false,
 		onstepchange,
@@ -24,6 +25,11 @@
 		...rest
 	}: {
 		layout: CompiledLayout;
+		/**
+		 * The variant of the layout to use. It goes on the grid element as `data-grid-variant`.
+		 * Without it, or with a name that the layout does not have, the default layout applies.
+		 */
+		variant?: string;
 		/**
 		 * The area of this grid in the layout of its parent. It goes on the host element as
 		 * `data-grid-area`, so a nested grid needs no element around it.
@@ -82,7 +88,7 @@
 	data-grid-area={area}
 	data-grid-debug={DEV && debug ? '' : undefined}
 >
-	<div {...rest} bind:this={grid} data-grid-layout={layout.name}>
+	<div {...rest} bind:this={grid} data-grid-layout={layout.name} data-grid-variant={variant}>
 		{@render children?.()}
 	</div>
 </div>

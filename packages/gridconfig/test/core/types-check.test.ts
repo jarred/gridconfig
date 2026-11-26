@@ -15,6 +15,19 @@ export function typed() {
 	// @ts-expect-error a step needs settings.
 	grid({ areas: 'A', '600x400': 1 });
 
+	// A variant has the same keys as the layout, and the breakpoints of the layout.
+	grid({
+		areas: 'A',
+		breakpoints: { md: '600..' },
+		variants: { compact: { areas: 'A', md: { gap: 1 }, 600: { gap: 2 } } }
+	});
+	// @ts-expect-error `lg` is not a breakpoint of this layout, also in a variant.
+	grid({
+		areas: 'A',
+		breakpoints: { md: '600..' },
+		variants: { v: { areas: 'A', lg: { gap: 1 } } }
+	});
+
 	// The names from the options of `createGrid` are keys of each layout.
 	const mine = createGrid({ breakpoints: { md: '600..', lg: 1000 } });
 	mine({ areas: 'A', md: { gap: 1 }, 'lg landscape': { gap: 2 } });

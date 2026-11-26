@@ -16,3 +16,19 @@ export class LayoutError extends Error {
 		this.range = range;
 	}
 }
+
+/**
+ * Adds the location of a variant to an error from its body. The body is parsed and built with
+ * paths from the variant, so that the same code works for the default layout and each variant.
+ */
+export function inVariant<T>(variant: string, run: () => T): T {
+	try {
+		return run();
+	} catch (e) {
+		if (e instanceof LayoutError) {
+			e.path = ['variants', variant, ...e.path];
+			e.message = `Variant "${variant}": ${e.message}`;
+		}
+		throw e;
+	}
+}

@@ -1,0 +1,20 @@
+# Three layouts of one card at the same sizes. Each variant has its own steps.
+areas: |
+  image
+  text
+300:
+  cols: 100 1fr
+  areas: image text
+
+variants:
+  compact:
+    areas: text
+    300:
+      areas: text badge
+  featured:
+    gap: 8
+    areas: |
+      image image
+      text  text
+    300:
+      areas: image text badge

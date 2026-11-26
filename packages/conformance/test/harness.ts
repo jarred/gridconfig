@@ -11,6 +11,8 @@ export const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), '../../../
 /** What a fixture expects at one container size. Omitted keys are not checked. */
 export type Case = {
 	size: [number, number];
+	/** The `data-grid-variant` of the grid element. Absent: the grid element has no attribute. */
+	variant?: string;
 	/** The active area map: one string per row, `.` for an empty cell. */
 	map: string[];
 	gap?: string;
@@ -131,14 +133,21 @@ export type Measured = {
 	}[];
 };
 
-export async function resize(page: Page, [w, h]: [number, number]): Promise<Measured> {
+export async function resize(
+	page: Page,
+	[w, h]: [number, number],
+	variant?: string
+): Promise<Measured> {
 	await page.evaluate(
-		([w, h]) => {
+		([w, h, variant]) => {
 			const box = document.getElementById('box')!;
 			box.style.width = `${w}px`;
 			box.style.height = `${h}px`;
+			const grid = document.querySelector('[data-grid-layout]')!;
+			if (variant === null) grid.removeAttribute('data-grid-variant');
+			else grid.setAttribute('data-grid-variant', variant);
 		},
-		[w, h]
+		[w, h, variant ?? null] as const
 	);
 	// Read layout synchronously after the style change.
 	return page.evaluate((styles) => {

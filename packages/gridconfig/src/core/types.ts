@@ -44,6 +44,13 @@ export type Step = {
 	flow?: Record<string, FlowEntry>;
 };
 
+/** A variant: a layout with its own steps, which shares the name and the container. */
+export type Variant = {
+	name: string;
+	/** The steps of the variant in cascade order, as in `Layout`. */
+	steps: Step[];
+};
+
 export type Layout = {
 	name: string;
 	container: 'size' | 'inline-size';
@@ -52,6 +59,11 @@ export type Layout = {
 	 * contains it. Other steps follow the smallest width, then the smallest height, then the source.
 	 */
 	steps: Step[];
+	/**
+	 * The variants, in source order. The grid element selects one with `data-grid-variant`.
+	 * Without the attribute, or with a name that is not here, the steps of the layout apply.
+	 */
+	variants?: Variant[];
 	/** Maps a key path to a source range, for error reporting. */
 	locate?: (path: (string | number)[]) => Range | undefined;
 };
@@ -84,6 +96,11 @@ export type DebugInfo = {
 	/** Every area name used by the layout. */
 	areas: string[];
 	steps: DebugStep[];
+	/**
+	 * The variants, by name. Each has the area names of its own maps and its own steps. The grid
+	 * element selects one with `data-grid-variant`. Absent when the layout has no variants.
+	 */
+	variants?: Record<string, { areas: string[]; steps: DebugStep[] }>;
 	warnings: string[];
 };
 
@@ -101,8 +118,10 @@ export type CompiledLayout = {
 	bundled?: true;
 	/** The cascade layer of the CSS, or null when the layout was compiled with `layer: false`. */
 	layer: string | null;
-	/** Every area name used by the layout. */
+	/** Every area name used by the layout, in each variant. */
 	areas: string[];
+	/** The names of the variants, in source order. Absent when the layout has no variants. */
+	variants?: string[];
 	warnings: Warning[];
 	/** Present only when compiled with `debug: true`. */
 	debug?: DebugInfo;
@@ -169,6 +188,14 @@ export type StepInput = {
 };
 
 /**
+ * A variant written as a plain object: a complete layout body, with its own base settings and its
+ * own query steps. It shares `name`, `container` and `breakpoints` with the default layout.
+ */
+export type VariantInput<B extends string = never, P extends string = never> = StepInput & {
+	[K in QueryKey | B | P]?: StepInput;
+};
+
+/**
  * A layout written as a plain object. It has the same shape as the YAML form. `B` is the names of
  * the breakpoints that the layout can use as keys. `P` is the names from the options of
  * `createGrid`: they can also be keys, but the layout does not define them.
@@ -179,4 +206,9 @@ export type LayoutInput<B extends string = never, P extends string = never> = St
 	container?: 'size' | 'inline-size';
 	/** Named breakpoints: a name and a query, for example `md: 600..`. Names can be query terms. */
 	breakpoints?: Record<B, string | number>;
+	/**
+	 * Other layouts for the same component and the same container sizes. The grid element selects
+	 * one with `data-grid-variant`. Without it, the top level applies.
+	 */
+	variants?: Record<string, VariantInput<NoInfer<B>, P>>;
 } & { [K in QueryKey | NoInfer<B> | P]?: StepInput };

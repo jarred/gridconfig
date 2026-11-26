@@ -1,9 +1,9 @@
 import { GAP_PROPERTY, PADDING_PROPERTY } from './attributes.ts';
-import { LayoutError } from './errors.ts';
+import { LayoutError, inVariant } from './errors.ts';
 import { parseFlow } from './flow.ts';
 import { DEFAULT_LAYER, resolveLayer } from './layer.ts';
 import type { Range } from './errors.ts';
-import type { CompileOptions, Layout, LayoutInput, Step } from './types.ts';
+import type { CompileOptions, Layout, LayoutInput, Step, Variant } from './types.ts';
 import { orderSteps } from './cascade.ts';
 import { isQueryTerm, parseQuery, usesHeight } from './query.ts';
 import type { Condition } from './query.ts';
@@ -340,6 +340,77 @@ function breakpointNames(own: unknown, shared: unknown): Map<string, Condition> 
 	return names;
 }
 
+/** The query steps of a layout or of a variant: each key that is not a top-level key. */
+function parseQuerySteps(
+	obj: Record<string, unknown>,
+	skip: (key: string) => boolean,
+	container: Layout['container'],
+	names: Map<string, Condition>,
+	options: CompileOptions
+): Step[] {
+	const queries: Step[] = [];
+	for (const [key, value] of Object.entries(obj)) {
+		if (skip(key) || value === undefined) continue;
+		const when = parseQuery(key, names, [key]);
+		if (container === 'inline-size' && usesHeight(when))
+			throw new LayoutError(
+				`"${key}" needs the height of the container. Set \`container: size\` at the top level and give the host a height, or use a width query`,
+				[key]
+			);
+		if (!value || typeof value !== 'object' || Array.isArray(value))
+			throw new LayoutError(`"${key}" must be a mapping`, [key]);
+
+		const step = parseStep(value as Record<string, unknown>, key, options);
+		step.when = when;
+		queries.push(step);
+	}
+	return queries;
+}
+
+/** Keys that only the top level can have. A variant shares them with the default layout. */
+const SHARED = ['name', 'container', 'breakpoints', 'variants'];
+
+/**
+ * `variants`: a map from a name to a complete layout body, with its own base step and steps.
+ * A variant does not inherit settings or steps from the default layout. It shares only `name`,
+ * `container` and `breakpoints`.
+ */
+function parseVariants(
+	source: unknown,
+	container: Layout['container'],
+	names: Map<string, Condition>,
+	options: CompileOptions
+): Variant[] {
+	if (!source || typeof source !== 'object' || Array.isArray(source))
+		throw new LayoutError('`variants` must be a mapping from a variant name to a layout', [
+			'variants'
+		]);
+	return Object.entries(source as Record<string, unknown>).map(([variant, body]) => {
+		const at = ['variants', variant];
+		if (!IDENT.test(variant)) throw new LayoutError(`"${variant}" is not a valid variant name`, at);
+		if (variant.toLowerCase() === 'default')
+			throw new LayoutError(
+				'"default" cannot be the name of a variant: the default layout is the top level of the file',
+				at
+			);
+		if (!body || typeof body !== 'object' || Array.isArray(body))
+			throw new LayoutError(`The variant "${variant}" must be a mapping`, at);
+		return inVariant(variant, () => {
+			const obj = body as Record<string, unknown>;
+			for (const k of SHARED)
+				if (k in obj)
+					throw new LayoutError(
+						`\`${k}\` can only be set at the top level. A variant shares it with the default layout`,
+						[k]
+					);
+			const base = parseStep(obj, undefined, options);
+			if (!base.areas) throw new LayoutError('The base step must set `areas`', []);
+			const queries = parseQuerySteps(obj, (k) => SETTINGS.has(k), container, names, options);
+			return { name: variant, steps: orderSteps([base, ...queries]) };
+		});
+	});
+}
+
 /**
  * Builds a validated layout from a plain object. This is the shared entry point: the YAML parser
  * ends here, and so does a layout written in JavaScript.
@@ -358,7 +429,7 @@ export function parseLayoutObject(
 			throw new LayoutError('A layout must be an object (a YAML mapping)');
 		assertPlain(raw, []);
 		const obj = raw as Record<string, unknown>;
-		for (const k of ['name', 'container', 'breakpoints'])
+		for (const k of ['name', 'container', 'breakpoints', 'variants'])
 			if (obj[k] === null) throw new LayoutError(`\`${k}\` has no value`, [k]);
 
 		let name = obj.name;
@@ -382,25 +453,21 @@ export function parseLayoutObject(
 
 		const names = breakpointNames(obj.breakpoints, options.breakpoints);
 
-		const queries: Step[] = [];
-		for (const [key, value] of Object.entries(obj)) {
-			if (TOP_LEVEL.has(key) || value === undefined) continue;
-			const when = parseQuery(key, names, [key]);
-			if (container === 'inline-size' && usesHeight(when))
-				throw new LayoutError(
-					`"${key}" needs the height of the container. Set \`container: size\` at the top level and give the host a height, or use a width query`,
-					[key]
-				);
-			if (!value || typeof value !== 'object' || Array.isArray(value))
-				throw new LayoutError(`"${key}" must be a mapping`, [key]);
-
-			const step = parseStep(value as Record<string, unknown>, key, options);
-			step.when = when;
-			queries.push(step);
-		}
-
-		const steps = orderSteps([base, ...queries]);
-		return { name: name as string, container, steps, locate };
+		// Before 1.1, `variants` was not a key, and a breakpoint could have the name `variants`. Such
+		// a layout keeps its meaning: there, `variants` is a query key.
+		const hasVariants = 'variants' in obj && !names.has('variants');
+		const skip = (key: string) => TOP_LEVEL.has(key) || (hasVariants && key === 'variants');
+		const steps = orderSteps([base, ...parseQuerySteps(obj, skip, container, names, options)]);
+		const variants = hasVariants
+			? parseVariants(obj.variants, container, names, options)
+			: undefined;
+		return {
+			name: name as string,
+			container,
+			steps,
+			...(variants && { variants }),
+			locate
+		};
 	} catch (e) {
 		if (e instanceof LayoutError && !e.range && locate) e.range = locate(e.path);
 		throw e;

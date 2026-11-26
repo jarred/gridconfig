@@ -359,7 +359,10 @@ x400:
 `,
 		{ layer: false }
 	);
-	assert.match(css, /\[data-grid-layout="s"\] \{[^}]*--grid-step: base;\n\}/);
+	assert.match(
+		css,
+		/\[data-grid-layout="s"\] \{[^}]*--grid-step: base;\n {2}--grid-variant: default;\n\}/
+	);
 	for (const [query, key] of [
 		['(min-width: 100px) and (min-height: 100px)', '100x100'],
 		['(min-height: 400px)', 'x400'],

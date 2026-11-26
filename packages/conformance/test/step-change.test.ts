@@ -142,6 +142,57 @@ test('the result of onStepChange stops the calls and the events', async () => {
 	await page.close();
 });
 
+test('a change of variant that changes the step is a change, also with no change of size', async () => {
+	const layout = compileLayout(`
+name: card
+areas: A
+150:
+  gap: 4
+variants:
+  tight:
+    areas: A
+    120:
+      gap: 2
+`);
+	const page = await browser.newPage();
+	await page.setContent(`<style>
+body { margin: 0; }
+${baseCssFor(layout.layer)}
+${layout.css}
+#box { width: 130px; }
+</style>
+<div id="box" data-grid-host="card"><div data-grid-layout="card"><div data-grid-area="A">a</div></div></div>`);
+	await page.addScriptTag({ content: script });
+	await page.evaluate(() => {
+		type Detail = { step: string; previous: string | null; grid: HTMLElement };
+		const runtime = (
+			globalThis as unknown as {
+				gridconfigRuntime: {
+					onStepChange(target: Element, listener: (change: Detail) => void): () => void;
+				};
+			}
+		).gridconfigRuntime;
+		const changes: string[][] = [];
+		(globalThis as unknown as { changes: string[][] }).changes = changes;
+		runtime.onStepChange(document.querySelector('[data-grid-layout]')!, (change) =>
+			changes.push([String(change.previous), change.step, getComputedStyle(change.grid).columnGap])
+		);
+	});
+	await frames(page);
+	const variant = async (name: string | null) => {
+		await page.evaluate((name) => {
+			const grid = document.querySelector('[data-grid-layout]')!;
+			if (name === null) grid.removeAttribute('data-grid-variant');
+			else grid.setAttribute('data-grid-variant', name);
+		}, name);
+		await frames(page);
+		return page.evaluate(() => (globalThis as unknown as { changes: string[][] }).changes);
+	};
+	assert.deepEqual(await variant('tight'), [['base', '120', '2px']]);
+	assert.deepEqual((await variant(null)).at(-1), ['120', 'base', '0px']);
+	await page.close();
+});
+
 test('readStep gives each kind of key as it is written, in each engine', async () => {
 	// WebKit puts empty comments between some tokens when it reads a custom property back.
 	const layout = compileLayout(`
