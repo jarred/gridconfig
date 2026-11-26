@@ -2,7 +2,7 @@
 // so each row must get the height of its own content. With `size`, the rows share the height.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
-import { compileLayout } from '@gridconfig/core';
+import { compileLayout } from 'gridconfig';
 import type { Browser } from 'playwright';
 import { launch, mount, resize } from './harness.ts';
 

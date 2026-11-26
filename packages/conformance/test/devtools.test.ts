@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { baseCssFor, compileLayout } from '@gridconfig/core';
+import { baseCssFor, compileLayout } from 'gridconfig';
 import { build, type Plugin } from 'esbuild';
 import type { Browser, Page } from 'playwright';
 import { launch } from './harness.ts';
@@ -30,7 +30,7 @@ let script: string;
 before(async () => {
 	browser = await launch();
 	const result = await build({
-		entryPoints: [fileURLToPath(new URL('../../devtools/src/auto.ts', import.meta.url))],
+		entryPoints: [fileURLToPath(new URL('../../gridconfig/src/devtools/auto.ts', import.meta.url))],
 		bundle: true,
 		format: 'iife',
 		write: false,

@@ -1,7 +1,7 @@
 // `--grid-step` holds the active step, so content can target a step with a style query.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { baseCssFor, compileLayout } from '@gridconfig/core';
+import { baseCssFor, compileLayout } from 'gridconfig';
 import type { Browser, Page } from 'playwright';
 import { launch } from './harness.ts';
 

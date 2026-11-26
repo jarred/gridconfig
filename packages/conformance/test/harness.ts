@@ -1,8 +1,8 @@
 import { readFileSync, readdirSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { baseCssFor, compileLayout } from '@gridconfig/core';
-import type { CompileOptions, CompiledLayout } from '@gridconfig/core';
+import { baseCssFor, compileLayout } from 'gridconfig';
+import type { CompileOptions, CompiledLayout } from 'gridconfig';
 import { chromium, firefox, webkit } from 'playwright';
 import type { Browser, Page } from 'playwright';
 

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { baseCssFor, compileLayout } from '@gridconfig/core';
+import { baseCssFor, compileLayout } from 'gridconfig';
 import { build } from 'esbuild';
 import type { Browser, Page } from 'playwright';
 import { launch } from './harness.ts';
@@ -14,7 +14,7 @@ before(async () => {
 	browser = await launch();
 	// The runtime entry of core, as a script that puts its exports in `gridconfigRuntime`.
 	const result = await build({
-		entryPoints: [fileURLToPath(new URL('../../core/src/runtime.ts', import.meta.url))],
+		entryPoints: [fileURLToPath(new URL('../../gridconfig/src/core/runtime.ts', import.meta.url))],
 		bundle: true,
 		format: 'iife',
 		globalName: 'gridconfigRuntime',

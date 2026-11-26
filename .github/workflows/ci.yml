@@ -30,9 +30,9 @@ jobs:
       - run: pnpm check
       - run: pnpm test
 
-      # The packages must build: the devtools build inlines its stylesheet, and the Svelte
-      # package goes through svelte-package.
-      - run: pnpm --filter "./packages/*" build
+      # The package must build: svelte-package compiles it, and the postbuild script changes
+      # the .ts imports to .js and puts the stylesheet of the inspector in its code.
+      - run: pnpm --filter gridconfig build
 
   # Each fixture must pass in each engine: a layout engine has to prove its CSS in all three.
   browser:

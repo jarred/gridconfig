@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import type { CompileOptions } from '@gridconfig/core';
+import type { CompileOptions } from 'gridconfig';
 import type { Browser } from 'playwright';
 import { launch, loadFixtures, mount, resize, verify } from './harness.ts';
 

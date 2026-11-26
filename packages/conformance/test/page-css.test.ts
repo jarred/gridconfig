@@ -2,7 +2,7 @@
 // They are not rules of the spec. They show the current behavior, so that a change is a choice.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
-import { compileLayout, type CompileOptions } from '@gridconfig/core';
+import { compileLayout, type CompileOptions } from 'gridconfig';
 import type { Browser } from 'playwright';
 import { launch, mount, resize } from './harness.ts';
 
