@@ -1,6 +1,6 @@
 # Changelog
 
-From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) have the same version, and re-export it. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
+From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) are deprecated, and we do not publish them again. They re-export `gridconfig` with the range `^1.1.0`, so they get each 1.x release of it. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
 
 ## 1.2.0 (2026-11-26)
 

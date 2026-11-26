@@ -1,6 +1,7 @@
 {
 	"name": "@gridconfig/svelte",
 	"version": "1.2.0",
+	"private": true,
 	"description": "The old name of gridconfig/svelte. Use the gridconfig package.",
 	"license": "MIT",
 	"repository": {
@@ -30,9 +31,6 @@
 		"index.js",
 		"index.d.ts"
 	],
-	"publishConfig": {
-		"access": "public"
-	},
 	"sideEffects": false,
 	"dependencies": {
 		"gridconfig": "workspace:^"
