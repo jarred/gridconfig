@@ -70,9 +70,9 @@ test('the schema rejects common mistakes that the compiler also rejects', () => 
 		['a breakpoint that uses another name', 'breakpoints:\n  md: 600..\n  lg: md\nareas: A\n'],
 		['a breakpoint named after a setting', 'breakpoints:\n  gap: 600..\nareas: A\n'],
 		['an empty part in a key', 'areas: A\n"600,":\n  gap: 8\n'],
-		['the base of a variant with no areas', 'areas: A\n.v:\n  gap: 4\n'],
 		['name in a variant', 'areas: A\n.v:\n  areas: A\n  name: x\n'],
-		['an unknown setting in a variant step', 'areas: A\n.v:\n  areas: A\n600 .v:\n  gaps: 4\n']
+		['an unknown setting in a variant', 'areas: A\n600:\n  .v:\n    gaps: 4\n'],
+		['a variant in a variant', 'areas: A\n600:\n  .v:\n    .w:\n      gap: 4\n']
 	];
 	for (const [what, source] of bad) {
 		assert.equal(
@@ -103,14 +103,15 @@ test('the schema accepts each kind of query key', () => {
 		'600.. landscape',
 		'..400, x..300',
 		'md',
-		'md short',
-		'md .compact',
-		'..400, x..300 .compact'
+		'md short'
 	];
 	for (const key of keys)
 		assert.ok(validate({ areas: 'A', [key]: { gap: 4 } }), `${key}: ${errors()}`);
-	// The base step of a variant must set areas.
-	assert.ok(validate({ areas: 'A', '.compact': { areas: 'A' } }), errors());
+	// Variant keys, at the top level and in a step.
+	assert.ok(
+		validate({ areas: 'A', '.compact': { gap: 2 }, 600: { '.compact': { gap: 4 } } }),
+		errors()
+	);
 });
 
 test('schema.json is the output of scripts/schema.ts (run pnpm schema)', async () => {

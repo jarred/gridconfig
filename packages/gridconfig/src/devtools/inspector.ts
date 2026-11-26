@@ -455,7 +455,10 @@ export function install(): Controller | null {
 		if (info) {
 			const step = info.steps[resolved?.step ?? 0];
 			stepLabelEl.textContent = step ? stepLabel(step) : '';
-			stepLabelEl.title = `Steps: ${info.steps.map(stepLabel).join(', ')}`;
+			stepLabelEl.title = `Steps: ${info.steps
+				.filter((s) => !s.variant)
+				.map(stepLabel)
+				.join(', ')}`;
 		}
 		place(tag, { x: hr.left, y: Math.max(4, hr.top - 34) });
 		const box = contentSize(host);

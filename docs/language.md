@@ -27,13 +27,16 @@ flow:
   css: |
     --accent: var(--blue);
 
-# Optional: a variant. `.compact` is its base step: a complete layout.
-.compact:
-  areas: title
+  # Optional: a variant key. It holds only what changes in this variant, at these sizes.
+  .compact:
+    areas: |
+      title title
+      text  text
 
-# A step of the variant. Keys with no variant term are the default layout only.
-600x400 .compact:
-  areas: title text
+# A variant key at the top level changes the base step.
+.compact:
+  areas: |
+    title title
 ```
 
 ## Keys
@@ -94,9 +97,10 @@ A minimum is in the range. A maximum is not in the range. At each size, each set
 
 ## Variants
 
-- `.compact` is the base step of the variant `compact`. It must set `areas`.
-- `md .compact` is a step of the variant. Its `--grid-step` is `md`.
-- A variant shares only `name`, `container` and `breakpoints`. It gets no settings or steps from the default layout.
+- `.compact` holds what changes in the variant `compact`. At the top level it changes the base step. In a step it changes that step.
+- Everything that a variant key does not set comes from the default layout.
+- An area map in a variant keeps the tracks of the default layout when their count agrees. Else the variant gets equal tracks.
+- A variant does not change `--grid-step`.
 - `variant="compact"` on `Grid` gives `data-grid-variant="compact"` on the grid element. With no variant, or a name that is not in the file, the default layout applies.
 - A variant hides each area of the layout that its active map does not have.
 

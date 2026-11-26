@@ -40,7 +40,7 @@ areas: |
 
 At less than 500 px, the card is one column. From 500 px, the image is on the left. From 900 px, a third column shows `aside`. At the smaller sizes, `aside` is hidden, because their area maps do not have it.
 
-**Status:** 1.1. The format and the output are stable in each 1.x release. [Stability](spec/spec.md#stability) says what that covers.
+**Status:** 1.2. The format and the output are stable in each 1.x release. [Stability](spec/spec.md#stability) says what that covers.
 
 ```sh
 npm install gridconfig
@@ -62,7 +62,7 @@ The one package has the compiler, the Vite plugin, the Svelte and React componen
 - **Areas.** The area map draws the grid as text. An element whose area is not in the active map is hidden.
 - **Tracks and values.** `cols`, `rows`, `gap` and `padding` take px numbers, any CSS length, CSS variables (`--space`), design tokens (`{space.2}`) and simple math (`{space.2} + 4`).
 - **Flow.** `flow` arranges the content inside an area with flexbox, and it can change with the steps.
-- **Variants.** One file can have more than one layout for the same component. A key such as `.compact` or `500 .compact` is a step of a variant, next to the same step of the default layout. The `variant` prop of `Grid` selects one.
+- **Variants.** A component can have states, for example `collapsed`. A variant key such as `.collapsed` holds only what changes, inside the step that it changes. The `variant` prop of `Grid` selects it. The `variant` prop of `Grid` selects one.
 - **Checks.** The compiler examines area maps, track counts and query keys. It gives the line and the column of each error.
 
 The [language reference](docs/language.md) has all of it on one page.

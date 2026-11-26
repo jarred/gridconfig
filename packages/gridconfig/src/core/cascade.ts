@@ -4,7 +4,10 @@ import { LayoutError } from './errors.ts';
 import { matches, samplePoints } from './query.ts';
 import type { Step } from './types.ts';
 
-export const stepLabel = (s: Step) => (s.when === undefined ? 'the base step' : `"${s.key}"`);
+export const stepLabel = (s: Step) => {
+	if (s.variant) return s.when === undefined ? `".${s.variant}"` : `".${s.variant}" in "${s.key}"`;
+	return s.when === undefined ? 'the base step' : `"${s.key}"`;
+};
 
 /** Writes a size for a message: `600 × 400`. */
 export const sizeText = ([w, h]: [number, number]) =>

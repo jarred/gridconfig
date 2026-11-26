@@ -1,6 +1,6 @@
 # GridConfig spec
 
-**Status: 1.1.** The format and the output are stable. [Stability](#stability) says what 1.x keeps. The compiler in `packages/gridconfig/src/core` is the implementation of this spec. The tests are in `packages/gridconfig/test`, and the browser fixtures in [`fixtures`](./fixtures). The [roadmap](../ROADMAP.md) lists the parts that we did not build yet.
+**Status: 1.2.** The format and the output are stable. [Stability](#stability) says what 1.x keeps. The compiler in `packages/gridconfig/src/core` is the implementation of this spec. The tests are in `packages/gridconfig/test`, and the browser fixtures in [`fixtures`](./fixtures). The [roadmap](../ROADMAP.md) lists the parts that we did not build yet.
 
 A layout is a description of a CSS grid. The grid changes shape when the size of its container changes. The compiler makes static CSS (container queries) and a small DOM contract from the layout. The DOM contract does not depend on a framework.
 

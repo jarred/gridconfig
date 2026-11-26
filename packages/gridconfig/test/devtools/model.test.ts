@@ -195,16 +195,25 @@ areas: A
 
 test('selectVariant gives the steps of the variant on the grid element', () => {
 	const info = compileLayout(
-		'name: v\nareas: A\n300:\n  gap: 4\n.wide:\n  areas: A B\n600 .wide:\n  gap: 8',
+		'name: v\nareas: A\n300:\n  gap: 4\n.wide:\n  areas: A B\n600:\n  .wide:\n    gap: 8',
 		{ debug: true }
 	).debug!;
 	const wide = selectVariant(info, 'wide');
 	assert.equal(wide.variant, 'wide');
+	// The steps of the default layout, then the steps of the variant.
 	assert.deepEqual(
-		wide.info.steps.map((s) => s.key),
-		[null, '600']
+		wide.info.steps.map((s) => [s.key, s.variant ?? null]),
+		[
+			[null, null],
+			['300', null],
+			[null, 'wide'],
+			['600', 'wide']
+		]
 	);
+	assert.equal(resolve(wide.info, 400, 100).gap, '4px');
 	assert.equal(resolve(wide.info, 700, 100).gap, '8px');
+	// A step of a variant is not the active step.
+	assert.equal(wide.info.steps[resolve(wide.info, 700, 100).step].key, '300');
 	for (const name of [null, 'default'])
 		assert.deepEqual(selectVariant(info, name), { info, variant: null, unknown: null });
 	assert.deepEqual(selectVariant(info, 'nope'), { info, variant: null, unknown: 'nope' });

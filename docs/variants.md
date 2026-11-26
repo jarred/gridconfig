@@ -1,86 +1,74 @@
 # Variants
 
-A component can have more than one layout at the same container sizes. For example, a card can be `featured` on a home page and `compact` in a list. Put each layout in the same `.grid` file as a **variant**. The component author selects one with the `variant` prop of `Grid`.
+A component can have other states at the same container sizes. For example, a panel can be `collapsed`, or a card can be `compact` in a list. Each state is a **variant**. The component selects one with the `variant` prop of `Grid`.
 
-A key with a dot and a name, such as `.compact`, is a step of a variant. Thus each step can be next to the same step of the other layouts:
+A variant key, such as `.collapsed`, holds only what changes. Put it in the step that it changes:
 
 ```yaml
-# card.grid
-breakpoints:
-  md: 500..
-  lg: 700..
-
+# panel.grid
+gap: 3
+cols: 1fr 24
 areas: |
-  image
-  title
-  text
+  title toggle
+  body  body
 
-.compact:
-  areas: title
+.collapsed:
+  areas: title toggle
 
-.featured:
-  gap: 16
+400:
+  cols: 24 160 1fr
   areas: |
-    image
-    title
-    text
-
-md:
-  cols: 200 1fr
-  areas: |
-    image title
-    image text
-
-md .compact:
-  areas: title meta
-
-lg .featured:
-  cols: 2fr 1fr
-  areas: |
-    image title
-    image text
+    toggle title body
+    .      .     body
+  .collapsed:
+    areas: toggle title title
 ```
 
 ```svelte
-<Grid {layout} variant="featured">
-  <img data-grid-area="image" src="…" alt="" />
-  <h3 data-grid-area="title">…</h3>
-  <p data-grid-area="text">…</p>
+<Grid {layout} variant={collapsed ? 'collapsed' : undefined}>
+  <h2 data-grid-area="title">…</h2>
+  <button data-grid-area="toggle" onclick={() => (collapsed = !collapsed)}>…</button>
+  <div data-grid-area="body">…</div>
 </Grid>
 ```
 
+The collapsed panel has the gap and the columns of the default layout. Only its area maps change. The body is hidden, and its rows and gaps are gone.
+
 ## The rules
 
-- The keys with no variant term are the **default layout**. It applies when `Grid` has no `variant`, or a name that the file does not have.
-- `.compact` alone is the base step of the variant `compact`. It applies at each size, and it must set `areas`.
-- `md .compact` is a step of the variant. It works as `md` works for the default layout. A key can use breakpoints, AND and OR with a variant term: `md landscape .compact`, `..400, x..300 .compact`.
-- A variant does not get the settings or the steps of the default layout. In the example, `md` does not apply to `featured`, and `compact` has no gap. Write each value in the variant that uses it.
-- A variant shares three keys with the default layout: `name`, `container` and `breakpoints`. Set them only at the top level.
-- Only one variant applies at a time. Thus two variants can set the same property at the same size, and that is not an error. The [one-winner rule](./steps.md#when-two-steps-overlap) applies to the steps of each variant.
-- A variant name is an identifier, for example `compact` or `side-by-side`. It cannot be `default`. A key can have one variant term.
-- The order of the keys in the file does not matter. Put each variant step next to its counterpart, or put all the steps of a variant together.
+- The settings and steps outside the variant keys are the **default layout**. It applies when `Grid` has no `variant`, or a name that the file does not have.
+- `.collapsed` at the top level changes the base step. It applies at each size.
+- `.collapsed` in a step changes that step. It applies at the sizes of the step, also with breakpoints, AND and OR.
+- A variant starts from the default layout. Everything that a variant key does not set comes from the default layout.
+- A variant key holds settings only. It cannot hold `name`, `container`, `breakpoints` or another variant key.
+- A variant name is an identifier, for example `compact` or `side-by-side`. It cannot be `default`.
+- To change a variant at a size where the default layout has no step, write a step that holds only the variant key. It is not a step of the default layout.
+
+## Steps that you add later
+
+A step of the default layout also applies to each variant. Thus, when you add a step that sets `areas`, think about each variant. For example, add a step at 600 with an area map that has `body`. The collapsed panel then shows the body at 600, until you add `.collapsed` to that step.
+
+## Tracks
+
+An area map in a variant keeps the columns and the rows of the default layout when their count agrees with the map. In the example, `.collapsed` in `400` keeps the columns `24 160 1fr`. When the count does not agree, the variant gets equal tracks on that axis. The collapsed panel has one row in place of two, so it gets one `auto` row. Set `cols` or `rows` in the variant key to choose other tracks.
 
 ## Areas in a variant
 
-An element whose area is not in the active map is hidden. This rule includes the areas of the other variants. In the example, `meta` is only in `compact`. Thus the default layout and `featured` hide an element with `data-grid-area="meta"`.
-
-A component can have the elements of all its variants. Each variant shows the ones that it uses.
+An element whose area is not in the active map is hidden. A component can have the elements of all its variants. Each variant shows the ones that its maps have. Thus a collapsed panel can keep its body mounted, with the state of its controls, while the body is hidden.
 
 ## Change the variant
 
 The prop puts the name on the grid element as `data-grid-variant`. A change of the variant changes only this attribute. The component does not mount again, and the elements stay. A CSS transition on the content can animate the change.
 
-`onStepChange` and the `gridstepchange` event also follow a change of the variant. A variant can have other steps than the default layout. Thus a change of the variant can change the active step with no change of size.
-
 ## Style content for a step or a variant
 
-`--grid-step` does not include the variant term. At 500 px, `md` and `md .compact` both give `md`. Thus a style query for a step works in each variant.
+A variant does not change `--grid-step`. At 400 px the active step is `400` in each variant. Thus a style query for a step works in each variant.
 
 The grid element also has the custom property `--grid-variant`. Its value is the name of the variant that applies, or `default`. Use a style query, as for `--grid-step`:
 
 ```css
-@container style(--grid-variant: compact) {
-  h3 {
+@container style(--grid-variant: collapsed) {
+  h2 {
     font-size: 1rem;
   }
 }
@@ -88,28 +76,13 @@ The grid element also has the custom property `--grid-variant`. Its value is the
 
 Each layout sets `--grid-variant`. Thus a nested layout does not get the variant of its parent.
 
-## A collapsed state
+## Space between rows
 
-A variant can remove rows, for example in a panel that collapses to its header. Do not only remove the elements. CSS Grid keeps the gap between two rows also when a row is empty. Thus a layout with `gap: 3` and an empty second row is 3 px higher than its first row.
-
-Use a variant with an area map that has only the rows that stay:
-
-```yaml
-gap: 3
-areas: |
-  title toggle
-  body  body
-
-.collapsed:
-  gap: 3
-  areas: title toggle
-```
-
-The variant hides `body`, so the component can keep the element and its state. If the space between rows must also follow the content, set the row gap to 0 (`gap: 0 3`) and give the children a margin.
+CSS Grid keeps the gap between two rows also when a row is empty. Thus, if you only remove an element, its empty row and its gap stay. A variant with an area map that does not have the row removes both. Sometimes the space between rows must follow the content in other cases too. Then set the row gap to 0 (`gap: 0 3`), and give the children a margin.
 
 ## Variants or two files
 
-Use variants when the layouts are for the same component and its markup. You get one layout name, one import, and one prop to change. Use two `.grid` files when the components are different. Also use two files when each layout must have its own name, for example for `@container card (…)` in the CSS of the page.
+Use variants for the states of one component and its markup. You get one layout name, one import, and one prop to change. Use two `.grid` files when the components are different. Also use two files when each layout must have its own name, for example for `@container card (…)` in the CSS of the page.
 
 ## The inspector
 

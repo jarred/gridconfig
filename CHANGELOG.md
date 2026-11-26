@@ -2,6 +2,18 @@
 
 From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) have the same version, and re-export it. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
 
+## 1.2.0 (2026-11-26)
+
+**Variants inherit** ([spec](./spec/format.md#variants), [guide](./docs/variants.md))
+
+This changes the meaning of the variants of 1.1.0. 1.1.0 was out for one hour, and npm marks it as deprecated.
+
+- A variant key holds only the settings that change. It starts from the default layout. At the top level, `.compact:` changes the base step. In a step, `500: { .compact: … }` changes that step.
+- `500 .compact:` as a key is an error. Put `.compact` inside the step `500`.
+- An area map in a variant keeps the tracks of the default layout when their count agrees, and gets equal tracks when it does not.
+- A variant does not change `--grid-step`. Thus `onStepChange` does not watch the variant attribute any more.
+- The debug data of a variant has the steps of the default layout, then the steps of the variant.
+
 ## 1.1.0 (2026-11-26)
 
 **One package**

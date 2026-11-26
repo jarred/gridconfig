@@ -12,15 +12,12 @@ const RATIO_VALUE = String.raw`${NUM}/${NUM}`;
 const RATIO = String.raw`(?:${RATIO_VALUE}(?:\.\.(?:${RATIO_VALUE})?)?|\.\.${RATIO_VALUE})`;
 const ORIENTATION = '(?:landscape|portrait)';
 const IDENT = String.raw`[A-Za-z_][\w-]*`;
-/** A variant term: `.compact`. */
-const VARIANT = String.raw`\.${IDENT}`;
+/** A variant key: `.compact`. */
+const VARIANT = String.raw`^\.${IDENT}$`;
 
-/**
- * A query: terms with a space between them (AND), and parts with a comma between them (OR). A key
- * can also have names and a variant term.
- */
-function query(key: boolean): string {
-	const term = `(?:${[SIZE, RATIO, ORIENTATION, ...(key ? [IDENT, VARIANT] : [])].join('|')})`;
+/** A query: terms with a space between them (AND), and parts with a comma between them (OR). */
+function query(withNames: boolean): string {
+	const term = `(?:${[SIZE, RATIO, ORIENTATION, ...(withNames ? [IDENT] : [])].join('|')})`;
 	const part = `${term}(?: +${term})*`;
 	return `^ *${part}(?: *, *${part})* *$`;
 }
@@ -145,7 +142,16 @@ export const schema = {
 			description:
 				'A step: the settings that change when this query key matches. A step writes only what it sets. Keys: 600 (width ≥ 600), ..600, 600..900, x400 (height), 600x400, 16/9 (ratio), landscape, portrait, or a name from breakpoints. A space is AND; a comma is OR. A variant term (.compact) makes the step a step of that variant. Height, ratio and orientation need container: size.',
 			properties: settings,
+			patternProperties: { [VARIANT]: { $ref: '#/definitions/variant' } },
 			additionalProperties: false
+		},
+		variant: {
+			type: 'object',
+			description:
+				'A variant key (.compact): the settings that change when the grid element has this variant (data-grid-variant, the variant prop of Grid), at the sizes of the step that it is in. Everything else comes from the default layout.',
+			properties: settings,
+			additionalProperties: false,
+			minProperties: 1
 		},
 		query: {
 			type: ['string', 'number'],
@@ -177,12 +183,7 @@ export const schema = {
 	},
 	patternProperties: {
 		[`^${notTopLevel}${query(true).slice(1)}`]: { $ref: '#/definitions/step' },
-		// The base step of a variant: the variant term alone. A variant does not inherit `areas`.
-		[`^${VARIANT}$`]: {
-			required: ['areas'],
-			description:
-				'The base step of a variant: a complete layout, which must set areas. The grid element selects the variant with data-grid-variant (the variant prop of Grid). A key with the variant term, such as "600 .compact", is a step of the variant. A variant does not inherit the settings or the steps of the default layout.'
-		}
+		[VARIANT]: { $ref: '#/definitions/variant' }
 	},
 	additionalProperties: false,
 	required: ['areas']

@@ -115,22 +115,22 @@ This is example output for the `hero` example in the [spec overview](./spec.md).
 
 ## Variants output
 
-A layout with variants writes the rules of each variant with its own selector. The selectors do not overlap. Thus only one variant applies to a grid element.
+The rules of the default layout apply to each variant. The rules of a variant come after them, with the selector `[data-grid-layout="card"]:where([data-grid-variant="compact"])`. `:where()` has zero specificity. Thus the selector has the same specificity as `[data-grid-layout="card"]`, and the variant wins because it comes later. The CSS of a page wins over a variant in the same way as over a layout with no variants.
 
-- The default layout: `[data-grid-layout="card"]:not(:where([data-grid-variant="compact"], [data-grid-variant="featured"]))`. It applies with no attribute, and with a name that is not a variant of the layout.
-- A variant: `[data-grid-layout="card"]:where([data-grid-variant="compact"])`.
-- `:where()` has zero specificity. Thus each selector has the same specificity as `[data-grid-layout="card"]`. The CSS of a page wins over a variant in the same way as over a layout with no variants.
-- All the variants use the same `grid-area` rules and the same host rule. Each variant has its own base block, its own `@container` blocks, its own flow rules and its own hide rules.
+- The base block of a variant has the settings of its top-level variant key, and `--grid-variant`.
+- Each variant key in a step gives an `@container` block with the conditions of the step. It has only the settings of the variant key, and tracks that the compiler calculates (refer to [Variants](./format.md#variants)). It does not set `--grid-step`.
+- The `grid-area` rules and the host rule are shared.
+- The hide rules are not shared, because `display: none !important` cannot be undone. The hide rules of the default layout have `:not(:where([data-grid-variant="compact"], …))`. Each variant has its own hide rules, from its active area map at each size.
 
 ```css
 [data-grid-layout='card']:where([data-grid-variant='compact']) {
-	--grid-gap: 0;
-	--grid-padding: 0;
-	grid-template-columns: repeat(1, minmax(0, 1fr));
-	grid-template-rows: repeat(1, auto);
-	grid-template-areas: 'text';
-	--grid-step: base;
+	grid-template-areas: 'text text';
 	--grid-variant: compact;
+}
+@container card (min-width: 500px) {
+	[data-grid-layout='card']:where([data-grid-variant='compact']) {
+		grid-template-areas: 'text badge';
+	}
 }
 ```
 
@@ -216,10 +216,9 @@ type StepChange = { step: string; previous: string | null; layout: string; grid:
 - The call comes after the browser applies the styles of the new step, and before it paints.
 - While a grid has one listener or more, the grid element also gets the event `gridstepchange` for each change. The event bubbles and is `composed`. Its `detail` is the `StepChange`. A call with no listener is permitted. It only starts the events.
 - The result is a function that stops the listener. When the last listener of a grid stops, the function stops its observation of the host.
-- A change of `data-grid-variant` on the grid element can change the active step with no change of size. It is a change of the value, and it gives a call.
 - If the layout has no CSS on the page yet, `--grid-step` has no value. Then there is no call, and the first value that comes is the start value.
 
-**Method.** The function reads `--grid-step` from the computed style of the grid element. Thus its result is always the same as the result of the CSS, also when page CSS changes the size of the host. It does not calculate the conditions of the steps again. One `ResizeObserver` for each document watches the hosts that have a listener. The observer calls the function after layout, when the computed styles are up to date. The function reads the value of each host that changed size before it calls a listener, because a listener can change styles. A `MutationObserver` for each watched grid element reads the value again when `data-grid-variant` changes.
+**Method.** The function reads `--grid-step` from the computed style of the grid element. Thus its result is always the same as the result of the CSS, also when page CSS changes the size of the host. It does not calculate the conditions of the steps again. One `ResizeObserver` for each document watches the hosts that have a listener. The observer calls the function after layout, when the computed styles are up to date. The function reads the value of each host that changed size before it calls a listener, because a listener can change styles.
 
 Each adapter gives the same thing as a setting of its grid component (`onstepchange` in Svelte, `onStepChange` in React). The component watches only when the setting has a value, and it stops when the component goes away.
 

@@ -1,28 +1,27 @@
-// Variants: other layouts for the same component and the same container sizes, in one file. A key
-// with a variant term (`.compact`, `500 .compact`) is a step of that variant.
+// Variants: a variant key (`.compact`) in a step changes the default layout at the sizes of that
+// step, when the grid element has the variant. It sets only what changes.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { compileLayout } from '../../src/core/compile.ts';
 import { LayoutError } from '../../src/core/errors.ts';
 import { grid } from '../../src/core/grid.ts';
 
-const CARD = `
-name: card
+const PANEL = `
+name: panel
+gap: 3
+cols: 1fr 24
 areas: |
-  image
-  text
-.compact:
-  areas: text
-.featured:
-  gap: 8
+  A C
+  B B
+.collapsed:
+  areas: A C
+250:
+  cols: 24 1fr 24
   areas: |
-    image image
-    text  text
-500:
-  cols: 200 1fr
-  areas: image text
-500 .compact:
-  areas: text badge
+    C A A
+    . B B
+  .collapsed:
+    areas: C A A
 `;
 
 const fails = (source: string, message: RegExp, path?: (string | number)[]) =>
@@ -34,11 +33,12 @@ const fails = (source: string, message: RegExp, path?: (string | number)[]) =>
 			(path === undefined || JSON.stringify(e.path) === JSON.stringify(path))
 	);
 
+const COLLAPSED = '[data-grid-layout="panel"]:where([data-grid-variant="collapsed"])';
+
 test('the compiled layout lists the variants in the order of their first key', () => {
-	const out = compileLayout(CARD);
-	assert.deepEqual(out.variants, ['compact', 'featured']);
-	assert.deepEqual(out.areas, ['image', 'text', 'badge']);
-	assert.deepEqual(out.warnings, []);
+	const out = compileLayout('areas: A\n600:\n  gap: 1\n  .b:\n    gap: 2\n.a:\n  gap: 3\n');
+	assert.deepEqual(out.variants, ['b', 'a']);
+	assert.deepEqual(compileLayout(PANEL).warnings, []);
 });
 
 test('a layout with no variants has no variants key, and sets --grid-variant to default', () => {
@@ -48,199 +48,183 @@ test('a layout with no variants has no variants key, and sets --grid-variant to 
 	assert.doesNotMatch(out.css, /data-grid-variant/);
 });
 
-test('the keys with no variant term are the default layout', () => {
-	const { css } = compileLayout(CARD, { layer: false });
-	const notVariant =
-		'[data-grid-layout="card"]:not(:where([data-grid-variant="compact"], [data-grid-variant="featured"]))';
-	assert.ok(css.includes(`${notVariant} {\n  --grid-gap: 0;`));
-	assert.ok(css.includes(`@container card (min-width: 500px) {\n  ${notVariant} {`));
-	assert.match(css, /--grid-step: base;\n {2}--grid-variant: default;/);
-});
-
-test('each variant has its own selector, base step and steps', () => {
-	const { css } = compileLayout(CARD, { layer: false });
-	const compact = '[data-grid-layout="card"]:where([data-grid-variant="compact"])';
-	assert.ok(css.includes(`${compact} {\n  --grid-gap: 0;`));
-	assert.match(css, /--grid-step: base;\n {2}--grid-variant: compact;/);
+test('the rules of the default layout apply to each variant, and a variant writes only what it sets', () => {
+	const { css } = compileLayout(PANEL, { layer: false });
+	// The default layout has no :not(): its rules apply to the variants too.
+	assert.ok(css.includes('[data-grid-layout="panel"] {\n  --grid-gap: 3px;'));
+	// The rows of the default layout do not agree with the one row of the variant, so the variant
+	// gets equal rows. The columns agree, so they stay.
 	assert.ok(
 		css.includes(
-			`@container card (min-width: 500px) {\n  ${compact} {\n    grid-template-columns: repeat(2, minmax(0, 1fr));`
+			`${COLLAPSED} {\n  grid-template-rows: repeat(1, auto);\n  grid-template-areas: 'A C';\n  --grid-variant: collapsed;\n}`
 		)
 	);
-	assert.match(css, /--grid-gap: 8px;[^}]*--grid-variant: featured;/);
-});
-
-test('--grid-step is the key without the variant term', () => {
-	const { css } = compileLayout(CARD, { layer: false });
-	assert.match(css, /grid-template-areas: 'text badge';\n {4}--grid-step: 500;/);
-	const named = compileLayout(
-		'breakpoints:\n  md: 300..\nareas: A\n.c:\n  areas: A\nmd   .c:\n  gap: 4',
-		{ layer: false }
-	);
-	assert.match(named.css, /--grid-gap: 4px;\n {4}--grid-step: md;/);
-});
-
-test('a variant does not inherit the steps or the settings of the default layout', () => {
-	const { css } = compileLayout(CARD, { layer: false });
-	const featured = '[data-grid-layout="card"]:where([data-grid-variant="featured"])';
-	assert.equal(css.includes(`@container card (min-width: 500px) {\n  ${featured}`), false);
-	assert.equal(css.split('200px 1fr').length, 2);
-});
-
-test('the placement rules are shared, and each name is hidden where a variant does not use it', () => {
-	const { css } = compileLayout(CARD, { layer: false });
-	for (const name of ['image', 'text', 'badge'])
-		assert.ok(
-			css.includes(`[data-grid-layout="card"] > [data-grid-area="${name}"] { grid-area: ${name}; }`)
-		);
 	assert.ok(
 		css.includes(
-			'[data-grid-layout="card"]:where([data-grid-variant="featured"]) > [data-grid-area="badge"] { display: none !important; }'
+			`@container panel (min-width: 250px) {\n  ${COLLAPSED} {\n    grid-template-rows: repeat(1, auto);\n    grid-template-areas: 'C A A';\n  }\n}`
 		)
+	);
+});
+
+test('the variant rules come after the default rules, so they win', () => {
+	const { css } = compileLayout(PANEL, { layer: false });
+	const lastDefault = css.lastIndexOf(
+		'@container panel (min-width: 250px) {\n  [data-grid-layout="panel"] {'
+	);
+	assert.ok(lastDefault > 0 && css.indexOf(COLLAPSED) > lastDefault);
+});
+
+test('a step of a variant does not set --grid-step', () => {
+	const { css } = compileLayout(PANEL, { layer: false });
+	const variantRules = css.slice(css.indexOf(COLLAPSED));
+	assert.doesNotMatch(variantRules.split('display: none')[0], /--grid-step/);
+});
+
+test('the default layout hides only without a variant, and each variant has its own hide rules', () => {
+	const { css } = compileLayout(PANEL, { layer: false });
+	// Without a variant, B is never hidden: both maps of the default layout have it.
+	assert.doesNotMatch(
+		css,
+		/:not\(:where\(\[data-grid-variant="collapsed"\]\)\) > \[data-grid-area="B"\]/
+	);
+	// With the variant, B is hidden at each size.
+	assert.match(
+		css,
+		/@container panel \(not \(min-width: 250px\)\) \{\n {2}\[data-grid-layout="panel"\]:where\(\[data-grid-variant="collapsed"\]\) > \[data-grid-area="B"\]/
 	);
 	assert.match(
 		css,
-		/@container card \(not \(min-width: 500px\)\) \{\n {2}\[data-grid-layout="card"\]:where\(\[data-grid-variant="compact"\]\) > :is\(\[data-grid-area="image"\], \[data-grid-area="badge"\]\)/
+		/@container panel \(min-width: 250px\) \{\n {2}\[data-grid-layout="panel"\]:where\(\[data-grid-variant="collapsed"\]\) > \[data-grid-area="B"\]/
 	);
 });
 
-test('the selectors have the same specificity as a layout with no variants', () => {
-	const { css } = compileLayout(CARD, { layer: false });
-	const selectors = css.match(/^\s*\[data-grid-layout="card"\][^{]*\{/gm) ?? [];
-	assert.ok(selectors.length > 0);
-	for (const s of selectors) {
-		const plain = s.replace(/:not\(:where\([^)]*\]\)\)|:where\(\[[^\]]*\]\)/g, '');
-		assert.doesNotMatch(plain, /:where|:not/, s);
-	}
-});
-
-test('a variant term works with breakpoints, AND, and OR', () => {
-	const out = compileLayout(
-		`
-container: size
-breakpoints:
-  md: 250..
-areas: A
-.c:
-  areas: A
-md landscape .c:
-  gap: 4
-..200, x..100 .c:
-  padding: 2
-.c md x300:
-  css: 'color: red'
-`,
-		{ layer: false }
+test('a variant hides an area that only the variant shows, without the variant', () => {
+	const { css } = compileLayout('name: v\nareas: A\n.more:\n  areas: A B', { layer: false });
+	assert.ok(
+		css.includes(
+			'[data-grid-layout="v"]:not(:where([data-grid-variant="more"])) > [data-grid-area="B"] { display: none !important; }'
+		)
 	);
-	assert.match(out.css, /@container grid-\w+ \(min-width: 250px\) and \(orientation: landscape\)/);
-	assert.match(out.css, /--grid-step: \.\.200, x\.\.100;/);
-	assert.match(out.css, /--grid-step: md x300;/);
 });
 
-test('the steps of each variant obey the one-winner rule and the track counts', () => {
+test('an area map in a variant keeps the tracks that agree with it, and infers the others', () => {
+	const { css } = compileLayout(PANEL, { layer: false });
+	assert.equal(css.split('24px 1fr 24px').length, 2);
+	assert.doesNotMatch(css.slice(css.indexOf(COLLAPSED)), /grid-template-columns/);
+	// Three areas and two inherited columns: the variant gets three equal columns.
+	const wide = compileLayout('name: w\ncols: 1fr 24\nareas: A C\n.v:\n  areas: A B C', {
+		layer: false
+	});
+	assert.match(
+		wide.css,
+		/:where\(\[data-grid-variant="v"\]\) \{\n {2}grid-template-columns: repeat\(3, minmax\(0, 1fr\)\);/
+	);
+	// Tracks that the variant sets must agree with its own map.
 	fails(
-		'container: size\nareas: A\n.v:\n  areas: A\nx400 .v:\n  gap: 4\n600 .v:\n  gap: 8',
-		/^Variant "v": "x400 \.v" and "600 \.v" both set `gap`/,
-		['600 .v', 'gap']
+		'areas: A\n.v:\n  cols: 1fr\n  areas: A B',
+		/^Variant "v": cols defines 1 tracks but the area map has 2/,
+		['.v', 'cols']
 	);
+});
+
+test('the steps of a variant obey the one-winner rule among themselves', () => {
 	fails(
-		'areas: A\n.v:\n  areas: A B\n600 .v:\n  cols: 1fr',
-		/^Variant "v": cols defines 1 tracks/,
-		['600 .v', 'cols']
+		'container: size\nareas: A\nx400:\n  gap: 1\n  .v:\n    gap: 4\n600:\n  gap: 2\n  .v:\n    gap: 8\n600x400:\n  gap: 3',
+		/^Variant "v": "\.v" in "x400" and "\.v" in "600" both set `gap`/,
+		['600', '.v', 'gap']
 	);
-	fails('areas: A\n.v:\n  areas: A\n600 .v:\n  gap: 1\n600.. .v:\n  gap: 2', /duplicates/, [
-		'600.. .v'
-	]);
+	// A step of the variant and a step of the default layout do not conflict: the variant wins.
+	assert.deepEqual(
+		compileLayout('container: size\nareas: A\nx400:\n  gap: 1\n600:\n  .v:\n    gap: 8').warnings,
+		[]
+	);
 });
 
-test('two variants, and a variant and the default layout, can set the same property at one size', () => {
-	const out = compileLayout(
-		'container: size\nareas: A\nx400:\n  gap: 2\n.a:\n  areas: A\n600 .a:\n  gap: 8\n.b:\n  areas: A\nx400 .b:\n  gap: 4'
-	);
-	assert.deepEqual(out.warnings, []);
+test('a step with only variant keys is not a step of the default layout', () => {
+	const { css } = compileLayout('name: o\nareas: A\n300:\n  .v:\n    gap: 4', { layer: false });
+	assert.doesNotMatch(css, /--grid-step: 300/);
+	assert.match(css, /@container o \(min-width: 300px\) \{\n {2}\[data-grid-layout="o"\]:where/);
 });
 
-test('the base step of a variant must exist and set areas', () => {
-	fails('areas: A\n600 .v:\n  gap: 4', /The variant "v" has steps but no base step/, ['600 .v']);
-	fails('areas: A\n.v:\n  gap: 4', /"\.v" is the base step of the variant "v", so it must set/, [
-		'.v'
-	]);
-	fails('areas: A\n.v:\n  areas: A\n  name: x', /`name` can only be set at the top level/, [
+test('variant keys: errors', () => {
+	fails('areas: A\n.default:\n  gap: 1', /"\.default" cannot be a variant/, ['.default']);
+	fails('areas: A\n.v:\n  name: x', /`name` can only be set at the top level/, ['.v', 'name']);
+	fails('areas: A\n600:\n  .v:\n    .w:\n      gap: 1', /A variant cannot be inside a variant/, [
+		'600',
 		'.v',
-		'name'
+		'.w'
 	]);
-});
-
-test('a key selects one variant, and not "default"', () => {
-	fails('areas: A\n.a .b:\n  areas: A', /more than one variant term/, ['.a .b']);
-	fails('areas: A\n.default:\n  areas: A', /"\.default" cannot be a variant/, ['.default']);
-	fails('areas: A\n.v:\n  areas: A\n".v, 600":\n  gap: 1', /is a part of its own/, ['.v, 600']);
-});
-
-test('a breakpoint cannot have a variant term', () => {
+	fails('areas: A\n600:\n  .v:\n    gaps: 1', /Unknown setting "gaps"/, ['600', '.v', 'gaps']);
+	fails('areas: A\n600:\n  .v: 3', /must be a mapping of settings/, ['600', '.v']);
+	fails('areas: A\n.v: {}', /sets nothing/, ['.v']);
+	fails('areas: A\n600:\n  .v:\n    gap: 1 +', /operator/, ['600', '.v', 'gap']);
+	fails('areas: A\n600 .v:\n  gap: 1', /Put the variant inside the step: "600:"/, ['600 .v']);
 	fails('breakpoints:\n  md: 250.. .c\nareas: A', /A breakpoint is a size only/, [
 		'breakpoints',
 		'md'
 	]);
 });
 
-test('a variant uses the container of the layout', () => {
-	fails('areas: A\n.v:\n  areas: A\nx400 .v:\n  gap: 4', /Set `container: size`/, ['x400 .v']);
-});
-
-test('an error in a variant has the range of its key', () => {
+test('an error in a variant has the range of its setting', () => {
 	try {
-		compileLayout('areas: A\n.v:\n  areas: A\n600 .v:\n  gap: 1 +\n');
+		compileLayout('areas: A\n600:\n  .v:\n    gap: 1 +\n');
 		assert.fail('no error');
 	} catch (e) {
 		assert.ok(e instanceof LayoutError);
-		assert.deepEqual(e.path, ['600 .v', 'gap']);
-		assert.equal(e.range?.start.line, 5);
+		assert.deepEqual(e.path, ['600', '.v', 'gap']);
+		assert.equal(e.range?.start.line, 4);
 	}
 });
 
-test('the warnings of a variant name the variant', () => {
-	const out = compileLayout('areas: A\n.v:\n  areas: A\n  gap: 2cqh');
-	assert.equal(out.warnings.length, 1);
-	assert.match(out.warnings[0].message, /^Variant "v": "gap" uses a block-axis container unit/);
-	assert.deepEqual(out.warnings[0].path, ['.v', 'gap']);
+test('the warnings of a variant name the variant, and come only from the variant', () => {
+	const out = compileLayout('areas: A\ngap: 1cqh\n.v:\n  padding: 2cqh');
+	assert.deepEqual(
+		out.warnings.map((w) => [w.message.slice(0, 30), w.path]),
+		[
+			['"gap" uses a block-axis contai', ['gap']],
+			['Variant "v": "padding" uses a ', ['.v', 'padding']]
+		]
+	);
 });
 
-test('flow in a variant names an area of the variant', () => {
-	const out = compileLayout(CARD + '  flow:\n    badge: row end\n');
+test('flow in a variant replaces the entry of the default layout', () => {
+	const { css } = compileLayout(
+		'name: f\nareas: A B\nflow:\n  B: column\n.v:\n  flow:\n    B: row end',
+		{ layer: false }
+	);
 	assert.match(
-		out.css,
-		/\[data-grid-layout="card"\]:where\(\[data-grid-variant="compact"\]\) > \[data-grid-area="badge"\] \{\n\s+display: flex;/
+		css,
+		/\[data-grid-layout="f"\]:where\(\[data-grid-variant="v"\]\) > \[data-grid-area="B"\] \{\n\s+display: flex;\n\s+flex-direction: row;\n\s+justify-content: flex-end;/
 	);
-	fails('areas: A\n.v:\n  areas: B\n  flow:\n    A: row', /^Variant "v": flow names "A"/, [
-		'.v',
-		'flow',
-		'A'
-	]);
+	fails('areas: A\n.v:\n  flow:\n    X: row', /^Variant "v": flow names "X"/, ['.v', 'flow', 'X']);
 });
 
-test('the debug data has the steps of each variant, named without the variant term', () => {
-	const { debug } = compileLayout(CARD, { debug: true });
-	assert.deepEqual(Object.keys(debug!.variants!), ['compact', 'featured']);
-	assert.deepEqual(debug!.variants!.compact.areas, ['text', 'badge']);
+test('the debug data of a variant has the default steps, then the variant steps', () => {
+	const { debug } = compileLayout(PANEL, { debug: true });
+	const steps = debug!.variants!.collapsed.steps;
 	assert.deepEqual(
-		debug!.variants!.compact.steps.map((s) => s.key),
-		[null, '500']
+		steps.map((s) => [s.key, s.variant ?? null]),
+		[
+			[null, null],
+			['250', null],
+			[null, 'collapsed'],
+			['250', 'collapsed']
+		]
 	);
-	assert.deepEqual(
-		debug!.steps.map((s) => s.key),
-		[null, '500']
-	);
-	assert.equal(compileLayout('areas: A', { debug: true }).debug!.variants, undefined);
+	assert.equal(steps[2].cols, undefined);
 });
 
 test('the object form takes variant keys', () => {
-	const out = grid({ name: 'obj', areas: 'A', '.wide': { areas: 'A B' }, '600 .wide': { gap: 4 } });
+	const out = grid({
+		name: 'obj',
+		areas: 'A',
+		'.wide': { areas: 'A B' },
+		600: { '.wide': { gap: 4 } }
+	});
 	assert.deepEqual(out.variants, ['wide']);
 	assert.deepEqual(out.areas, ['A', 'B']);
 });
 
-test('a range is not a variant term', () => {
-	const out = compileLayout('areas: A\n..600:\n  gap: 4\n600..:\n  gap: 8');
-	assert.equal(out.variants, undefined);
+test('a range is not a variant', () => {
+	assert.equal(compileLayout('areas: A\n..600:\n  gap: 4\n600..:\n  gap: 8').variants, undefined);
 });

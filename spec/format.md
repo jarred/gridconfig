@@ -413,53 +413,48 @@ Flow applies to the direct children of an area. A child can be a `data-grid-host
 
 ## Variants
 
-A layout can have **variants**: other layouts for the same component, at the same container sizes. A key with a **variant term** is a step of a variant. A variant term is a dot and an identifier: `.compact`. The keys with no variant term are the **default layout**.
+A layout can have **variants**: other states of the same component, at the same container sizes. A **variant key** is a dot and an identifier: `.compact`. It holds the settings that change when the grid element has that variant. The settings and steps outside the variant keys are the **default layout**.
 
 ```yaml
 name: card
-breakpoints:
-  md: 500..
-
+gap: 4
+cols: 100 1fr
 areas: |
-  image
-  text
+  image image
+  text  text
 
 .compact:
-  areas: text
+  areas: text text
 
-.featured:
-  gap: 8
-  areas: |
-    image image
-    text  text
-
-md:
-  cols: 200 1fr
+500:
   areas: image text
-
-md .compact:
-  areas: text badge
+  .compact:
+    areas: text badge
 ```
 
-- The key `.compact` alone is the **base step** of the variant `compact`. It applies at each size. It must set `areas`.
-- A key with a query and a variant term, for example `md .compact`, is a query step of the variant. The variant term can be at any position in the key. It applies to all the key: in `..400, x..300 .compact`, to both parts.
-- A key can have one variant term. A variant term cannot be a part of its own: `.compact, 600` is an error.
+- A variant key at the top level changes the base step: it applies at each size.
+- A variant key in a step changes that step: it applies at the sizes of the step. In the example, `.compact` in `500` applies from 500 px.
+- A variant key holds settings only. It cannot hold `name`, `container`, `breakpoints`, or another variant key. It must set one setting or more.
 - A variant name obeys the identifier rule (`[A-Za-z_][\w-]*`). It must not be `default`, in any letter case.
-- A key with a variant term must have the base step of its variant. A variant with no base step is an error.
-- A variant term is not a query term. Thus a [breakpoint](#named-breakpoints) cannot have one.
-- Variants come in the order of the first key of each variant.
+- A query key cannot have a variant term: `500 .compact:` is an error. Put `.compact` in the step `500`.
+- A step that holds only variant keys is not a step of the default layout. It does not set `--grid-step`. Thus a variant can change the layout at a size where the default layout has no step.
+- `compileLayout` lists the variants in the order of their first key in the source.
 
-**No inheritance.** A variant does not get the settings or the steps of the default layout, or of another variant. A key with no variant term applies to the default layout only. In the example, `md` does not apply to `featured`, and `md .compact` writes all its areas again. A variant shares `name`, `container` and `breakpoints` with the default layout. Its base step cannot set them.
+**Inheritance.** A variant starts from the default layout. At each size, a property comes from the last step of the variant that matches and sets it. If no step of the variant sets it, it comes from the default layout, as with no variant. In the example, `compact` has the gap and the columns of the default layout, and its own area maps.
 
-**Cascade.** Each variant has its own [step order](#the-step-order) and its own [cascade](#cascade-semantics). The compiler examines each variant with the one-winner rule and the track counts, as it examines the default layout. Only one variant applies at a time. Thus the compiler does not compare the steps of two variants, or a variant and the default layout. They can set the same property at the same size.
+Thus a step that you add to the default layout also applies to each variant. If the new step sets `areas`, give it a variant key too where a variant must keep a different area map.
+
+**Tracks in a variant.** A variant key that sets `areas` without `cols` or `rows` keeps the tracks of the default layout when their count agrees with its area map. When the count does not agree, the variant key gets equal tracks on that axis, as in [Tracks](#tracks). In the example, `.compact` in `500` keeps the two columns of the step `500`. A variant key with one row in place of two gets one row.
+
+**Cascade.** The steps of a variant win over the default layout. Thus a step of a variant and a step of the default layout do not conflict. The [one-winner rule](#cascade-semantics) applies among the steps of each variant. The compiler examines the track counts of each variant at each size.
 
 **Selection.** The grid element selects a variant with the attribute `data-grid-variant`. With no attribute, or with a name that is not a variant of the layout (also `default`), the default layout applies. Refer to [Variants output](./output.md#variants-output).
 
-**`--grid-step`.** The value of a query step of a variant is its key without the variant term. Thus at 500 px, `md` and `md .compact` both give `md`. The base step of a variant gives `base`. The name of the variant is in `--grid-variant`.
+**`--grid-step`.** The steps of the default layout set `--grid-step`. A variant does not change it. Thus at 500 px the active step is `500` in each variant. The name of the variant is in `--grid-variant`.
 
-**Hidden areas in a variant.** The area names of a layout are the names in all its area maps. This includes the area maps of the default layout and of each variant. Each variant obeys the [hide rule](#hidden-areas) with all these names. Thus a variant hides an area that only another variant uses. In the example, the default layout and `featured` always hide `badge`.
+**Hidden areas in a variant.** The area names of a layout are the names in all its area maps, also the area maps of the variants. Each variant obeys the [hide rule](#hidden-areas) with its active area map at each size. Thus the default layout hides an area that only a variant uses, and a variant hides an area that its maps do not have.
 
-A `flow` key in a step of a variant must be an area name in an area map of that variant.
+A `flow` key in a variant must be an area name in an area map of the default layout or of that variant. A flow entry in a variant replaces the entry of the default layout in full.
 
 ## Errors and warnings
 
@@ -489,8 +484,8 @@ The parser and the compiler throw an error for each of these:
 - A `css` value that is not a string, or that has `</style`. It can break out of an injected `<style>` element.
 - A `css` value with a `{`, a string, or a comment that is not closed, or with a `}` that has no `{` before it.
 - A `flow` value that is not a map, or a flow key that is not an area name in an area map.
-- A key with more than one variant term, a variant term that is a part of its own, or the variant term `.default`.
-- A variant with no base step, or a base step of a variant that does not set `areas`. A breakpoint with a variant term.
+- A query key with a variant term, a breakpoint with a variant term, or the variant key `.default`.
+- A variant key that is not a mapping, that sets nothing, or that has `name`, `container`, `breakpoints` or another variant key.
 - A flow string with an unknown word or a word in the wrong role. A flow string with more than one main or cross word, or with a direction that is not the first word. The error lists the words that are valid in that position.
 - A flow string with `gap` or `wrap` two times, `gap` with no term, or `gap` with more than one term or an operator.
 - A flow object with an unknown key, an invalid word, or a `wrap` that is not `true` or `false`.
@@ -501,7 +496,7 @@ The compiler gives a warning, and does not fail, for this:
 - Two `css` values that overlap with no winner.
 - A step with no effect.
 
-An error or a warning from the cascade of a variant starts with the name of the variant, for example `Variant "compact": …`. Its `path` is the path of the key, as for the default layout (for example `["md .compact", "areas"]`).
+An error or a warning from the cascade of a variant starts with the name of the variant, for example `Variant "compact": …`. Its `path` is the path of the setting, for example `["500", ".compact", "areas"]`.
 
 An error has a structured location: `{ message, path, range? }`. The `path` is the key path in the document (for example `["200x200", "areas"]`).
 

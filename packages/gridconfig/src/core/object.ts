@@ -34,6 +34,7 @@ export type {
 	LayoutInput,
 	QueryKey,
 	Step,
+	Settings,
 	StepInput,
 	Variant,
 	Warning

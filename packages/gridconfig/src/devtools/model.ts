@@ -12,12 +12,13 @@ export type Resolved = {
 	areas?: string[][];
 };
 
-/** The values that apply at a container size. This is what the browser cascade does: the last matching step that sets a property wins. */
+/** The values that apply at a container size. With a variant, its steps come last and win. This is what the browser cascade does: the last matching step that sets a property wins. */
 export function resolve(info: DebugInfo, w: number, h: number): Resolved {
 	const out: Resolved = { step: 0 };
 	info.steps.forEach((s, i) => {
 		if (!matches(s.when, w, h)) return;
-		out.step = i;
+		// A step of a variant changes the layout, not the active step.
+		if (!s.variant) out.step = i;
 		for (const k of ['cols', 'rows', 'gap', 'padding', 'areas'] as const)
 			if (s[k] !== undefined) (out as Record<string, unknown>)[k] = s[k];
 	});

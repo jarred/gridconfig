@@ -1,6 +1,6 @@
 {
 	"name": "@gridconfig/react",
-	"version": "1.1.0",
+	"version": "1.2.0",
 	"description": "The old name of gridconfig/react. Use the gridconfig package.",
 	"license": "MIT",
 	"repository": {

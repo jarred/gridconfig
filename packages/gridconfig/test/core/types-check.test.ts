@@ -20,7 +20,7 @@ export function typed() {
 		areas: 'A',
 		breakpoints: { md: '600..' },
 		'.compact': { areas: 'A' },
-		'md .compact': { gap: 1 }
+		md: { gap: 2, '.compact': { gap: 1 } }
 	});
 
 	// The names from the options of `createGrid` are keys of each layout.

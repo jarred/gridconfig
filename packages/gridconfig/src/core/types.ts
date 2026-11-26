@@ -30,10 +30,10 @@ export type Step = {
 	/** The key this step was written under, as written; undefined for the base step. */
 	key?: string;
 	/**
-	 * The key without its variant term, for `--grid-step`: `md` for `md .compact`. Undefined for a
-	 * step of the default layout, which uses its key, and for the base step of a variant.
+	 * For a step of a variant: the name of the variant. The step changes the default layout at
+	 * the sizes of `key` (or at each size, for the base), when the grid has this variant.
 	 */
-	label?: string;
+	variant?: string;
 	/** The container sizes where the step matches; undefined for the base step, which matches every size. */
 	when?: Condition;
 	/** CSS values: the value grammar has already been applied. */
@@ -49,10 +49,13 @@ export type Step = {
 	flow?: Record<string, FlowEntry>;
 };
 
-/** A variant: a layout with its own steps, which shares the name and the container. */
+/**
+ * A variant: changes to the default layout. Each step of a variant has the sizes of the step that
+ * it is in, and sets only what changes. The default layout supplies everything else.
+ */
 export type Variant = {
 	name: string;
-	/** The steps of the variant in cascade order, as in `Layout`. */
+	/** The steps of the variant in cascade order. The base step of the variant can be absent. */
 	steps: Step[];
 };
 
@@ -87,6 +90,8 @@ export type DebugStep = {
 	padding?: string;
 	areas?: string[][];
 	flow?: Record<string, FlowEntry>;
+	/** For a step of a variant: the name of the variant. It changes the steps of the default layout. */
+	variant?: string;
 };
 
 /**
@@ -102,8 +107,9 @@ export type DebugInfo = {
 	areas: string[];
 	steps: DebugStep[];
 	/**
-	 * The variants, by name. Each has the area names of its own maps and its own steps. The grid
-	 * element selects one with `data-grid-variant`. Absent when the layout has no variants.
+	 * The variants, by name. Each has the area names of its maps and its steps: the steps of the
+	 * default layout, then the steps of the variant, which win. The grid element selects one with
+	 * `data-grid-variant`. Absent when the layout has no variants.
 	 */
 	variants?: Record<string, { areas: string[]; steps: DebugStep[] }>;
 	warnings: string[];
@@ -173,12 +179,11 @@ export type QueryKey =
 	| `${number}/${string}`
 	| `${string} ${string}`
 	| `${string},${string}`
-	| `.${string}`
 	| 'portrait'
 	| 'landscape';
 
-/** The settings that the base and every query step accept. */
-export type StepInput = {
+/** The settings of a step. */
+export type Settings = {
 	/** A track list, for example `200 1fr` or `1fr*3`. A bare number is one track in px. */
 	cols?: number | string;
 	rows?: number | string;
@@ -192,6 +197,12 @@ export type StepInput = {
 	/** Flow for each area: a flow string such as `column center start`, a flow object, or `none`. */
 	flow?: Record<string, string | FlowInput>;
 };
+
+/**
+ * The settings that the base and every query step accept. A variant key (`.compact`) holds the
+ * settings that change in that variant, at the sizes of the step.
+ */
+export type StepInput = Settings & { [variant: `.${string}`]: Settings };
 
 /**
  * A layout written as a plain object. It has the same shape as the YAML form. `B` is the names of
