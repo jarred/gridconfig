@@ -40,6 +40,7 @@ The top level is the **base step**. It also has these keys.
 | `name`        | no        | An identifier (`[A-Za-z_][\w-]*`). It is the name of the container and a part of the `data-grid-layout` selector. See below for the default. |
 | `container`   | no        | `inline-size` (default) or `size`. Use `size` for a box with a fixed height, and to use height, ratio, or orientation keys.                  |
 | `breakpoints` | no        | Named queries. Refer to [Named breakpoints](#named-breakpoints).                                                                             |
+| `variants`    | no        | Other layouts for the same component and the same container sizes. Refer to [Variants](#variants).                                           |
 
 The default `name` has two sources, in this order:
 
@@ -411,6 +412,45 @@ Flow sets properties of the area only. It does not set properties of the childre
 
 Flow applies to the direct children of an area. A child can be a `data-grid-host` with its own layout. If the area element is itself a host, flow has almost no effect, because the host has one child.
 
+## Variants
+
+A layout can have **variants**: other layouts for the same component, at the same container sizes. The top level is the **default layout**. The key `variants` is a map from a name to a variant.
+
+```yaml
+name: card
+areas: |
+  image
+  text
+500:
+  cols: 200 1fr
+  areas: image text
+
+variants:
+  compact:
+    areas: text
+    500:
+      areas: text badge
+  featured:
+    gap: 8
+    areas: |
+      image image
+      text  text
+```
+
+- A variant name obeys the identifier rule (`[A-Za-z_][\w-]*`). It must not be `default`, in any letter case.
+- A variant has the same form as the top level: a base step, and a query key for each other step. The base step of a variant must set `areas`.
+- A variant shares `name`, `container` and `breakpoints` with the default layout. A variant must not set these keys, or `variants`.
+- A variant does not inherit. It does not get the settings or the steps of the default layout, or of another variant. In the example, `featured` has no step at 500.
+- Each variant has its own [step order](#the-step-order) and its own [cascade](#cascade-semantics). The compiler examines each variant with the one-winner rule and the track counts, as it examines the default layout.
+- Only one variant applies at a time. Thus the compiler does not compare the steps of two variants, and two variants can set the same property at the same size.
+- The grid element selects a variant with the attribute `data-grid-variant`. With no attribute, or with a name that is not a variant of the layout (also `default`), the default layout applies. Refer to [Variants output](./output.md#variants-output).
+
+**Hidden areas in a variant.** The area names of a layout are the names in all its area maps. This includes the area maps of the default layout and of each variant. Each variant obeys the [hide rule](#hidden-areas) with all these names. Thus a variant hides an area that only another variant uses. In the example, the default layout and `featured` always hide `badge`.
+
+A `flow` key in a variant must be an area name in an area map of that variant.
+
+**A layout from before 1.1.** Before 1.1, `variants` was not a key. A layout can have a breakpoint with the name `variants`, and use it as a query key. In that layout, `variants` stays a query key, and the layout has no variants.
+
 ## Errors and warnings
 
 The parser and the compiler throw an error for each of these:
@@ -439,6 +479,8 @@ The parser and the compiler throw an error for each of these:
 - A `css` value that is not a string, or that has `</style`. It can break out of an injected `<style>` element.
 - A `css` value with a `{`, a string, or a comment that is not closed, or with a `}` that has no `{` before it.
 - A `flow` value that is not a map, or a flow key that is not an area name in an area map.
+- A `variants` value that is not a map, or a variant that is not a map. A variant name that is not an identifier, or that is `default`.
+- A variant that sets `name`, `container`, `breakpoints` or `variants`, or a variant with a base step that does not set `areas`.
 - A flow string with an unknown word or a word in the wrong role. A flow string with more than one main or cross word, or with a direction that is not the first word. The error lists the words that are valid in that position.
 - A flow string with `gap` or `wrap` two times, `gap` with no term, or `gap` with more than one term or an operator.
 - A flow object with an unknown key, an invalid word, or a `wrap` that is not `true` or `false`.
@@ -448,6 +490,8 @@ The compiler gives a warning, and does not fail, for this:
 - `cqh`, `cqb`, `cqmin`, or `cqmax` without `container: size`. There is no height to measure. Thus the browser uses viewport units instead.
 - Two `css` values that overlap with no winner.
 - A step with no effect.
+
+An error or a warning in the body of a variant starts with the name of the variant, for example `Variant "compact": …`. Its `path` starts with `["variants", "compact"]`.
 
 An error has a structured location: `{ message, path, range? }`. The `path` is the key path in the document (for example `["200x200", "areas"]`).
 

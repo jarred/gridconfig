@@ -455,7 +455,7 @@ export function parseLayoutObject(
 
 		// Before 1.1, `variants` was not a key, and a breakpoint could have the name `variants`. Such
 		// a layout keeps its meaning: there, `variants` is a query key.
-		const hasVariants = 'variants' in obj && !names.has('variants');
+		const hasVariants = obj.variants !== undefined && !names.has('variants');
 		const skip = (key: string) => TOP_LEVEL.has(key) || (hasVariants && key === 'variants');
 		const steps = orderSteps([base, ...parseQuerySteps(obj, skip, container, names, options)]);
 		const variants = hasVariants

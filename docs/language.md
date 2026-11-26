@@ -26,6 +26,13 @@ flow:
     image actions
   css: |
     --accent: var(--blue);
+
+# Optional: other layouts at the same sizes. `Grid` selects one with `variant`.
+variants:
+  compact:
+    areas: title # a complete layout: its own base and its own steps
+    600:
+      areas: title text
 ```
 
 ## Keys
@@ -84,14 +91,24 @@ A minimum is in the range. A maximum is not in the range. At each size, each set
 - main: `start center end between around evenly`
 - cross: `start center end stretch baseline`
 
+## Variants
+
+- Each variant is a complete layout, with its own base and steps. Its base must set `areas`.
+- A variant shares only `name`, `container` and `breakpoints`. It gets no settings or steps from the default layout.
+- `variant="compact"` on `Grid` gives `data-grid-variant="compact"` on the grid element. With no variant, or a name that is not in the file, the default layout applies.
+- A variant hides each area of the layout that its active map does not have.
+
+Refer to [Variants](./variants.md).
+
 ## In CSS
 
-| Use                                      | For                                    |
-| ---------------------------------------- | -------------------------------------- |
-| `@container style(--grid-step: wide)`    | style content for the active step      |
-| `var(--grid-gap)`, `var(--grid-padding)` | the gap and padding of the layout      |
-| `cqw`, `cqh`, `cqmin`                    | sizes relative to the container        |
-| `@layer …, gridconfig, …;`               | the place of the layout in your layers |
+| Use                                         | For                                    |
+| ------------------------------------------- | -------------------------------------- |
+| `@container style(--grid-step: wide)`       | style content for the active step      |
+| `@container style(--grid-variant: compact)` | style content for a variant            |
+| `var(--grid-gap)`, `var(--grid-padding)`    | the gap and padding of the layout      |
+| `cqw`, `cqh`, `cqmin`                       | sizes relative to the container        |
+| `@layer …, gridconfig, …;`                  | the place of the layout in your layers |
 
 ## In JavaScript
 
@@ -110,7 +127,7 @@ Refer to [React to a step in JavaScript](./styling.md#react-to-a-step-in-javascr
 <div data-grid-host="card">
   <!-- the container: Grid makes it -->
   <div data-grid-layout="card">
-    <!-- the grid -->
+    <!-- the grid; data-grid-variant="compact" selects a variant -->
     <img data-grid-area="image" />
     <!-- each direct child names its area -->
   </div>

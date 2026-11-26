@@ -259,6 +259,8 @@ test('the object form takes variants', () => {
 	});
 	assert.deepEqual(out.variants, ['wide']);
 	assert.deepEqual(out.areas, ['A', 'B']);
+	// A value of undefined counts as absent.
+	assert.equal(grid({ name: 'absent', areas: 'A', variants: undefined }).variants, undefined);
 });
 
 test('a layout from before 1.1 with a breakpoint named "variants" keeps its meaning', () => {

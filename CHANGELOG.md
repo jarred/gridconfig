@@ -1,6 +1,26 @@
 # Changelog
 
-All the packages (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) have the same version. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
+From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) have the same version, and re-export it. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
+
+## 1.1.0 (2026-11-26)
+
+**One package**
+
+- All of GridConfig is now the package `gridconfig`: `gridconfig`, `gridconfig/object`, `gridconfig/runtime`, `gridconfig/vite`, `gridconfig/vite/client`, `gridconfig/svelte`, `gridconfig/react`, `gridconfig/devtools` and `gridconfig/schema.json`. Svelte, React and Vite are optional peer dependencies.
+- The `@gridconfig/*` packages only re-export the parts of `gridconfig`, so that each import from 1.0 continues to work. npm marks them as deprecated. Refer to [the package README](./packages/gridconfig/README.md#from-the-gridconfig-packages) to change.
+- The Vite plugin compiles the static `grid` calls of `gridconfig` and of `@gridconfig/core`.
+- The `$id` of the JSON Schema is `https://unpkg.com/gridconfig/schema.json`.
+
+**Variants** ([spec](./spec/format.md#variants), [guide](./docs/variants.md))
+
+- The key `variants` gives other layouts for the same component, at the same container sizes. Each variant has its own base step and its own steps. It shares `name`, `container` and `breakpoints` with the default layout, and it does not inherit from it.
+- The `variant` prop of `Grid` (Svelte and React) sets `data-grid-variant` on the grid element. With no variant, or a name that the layout does not have, the default layout applies.
+- The grid element has `--grid-variant`: the name of the variant, or `default`. Each layout sets it.
+- `onStepChange` and the `gridstepchange` event follow a change of the variant.
+- `CompiledLayout.variants` lists the names. The debug data has the steps of each variant. The inspector shows the variant that applies, and warns about a name that the layout does not have.
+- The JSON Schema accepts variants.
+
+A layout with no variants gives the same result as in 1.0. Its CSS has one more declaration: `--grid-variant: default`.
 
 ## 1.0.0 (2026-11-17)
 

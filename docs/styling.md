@@ -41,7 +41,7 @@ Container units are also useful for content that scales with the layout: `font-s
 Use CSS when possible. A style query does not use JavaScript. Some work must have code, for example an animation that changes the text of an element when the layout changes. For this, `onStepChange` calls a function each time the active step changes.
 
 ```ts
-import { onStepChange } from '@gridconfig/core/runtime';
+import { onStepChange } from 'gridconfig/runtime';
 
 const stop = onStepChange(element, ({ step, previous }) => {
   // step: the key of the active step, or "base"

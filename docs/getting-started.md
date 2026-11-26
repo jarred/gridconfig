@@ -3,16 +3,17 @@
 ## Install
 
 ```sh
-pnpm add @gridconfig/core @gridconfig/vite
-pnpm add @gridconfig/svelte   # or @gridconfig/react
+pnpm add gridconfig
 ```
+
+The package has all the parts: the compiler, the Vite plugin, the Svelte and React components, and the inspector. Svelte, React and Vite are optional peer dependencies. Thus the package uses the versions that your project has.
 
 Add the Vite plugin. It compiles layouts at build time and gives their CSS to Vite, so it ships as a normal stylesheet.
 
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite';
-import { gridconfig } from '@gridconfig/vite';
+import { gridconfig } from 'gridconfig/vite';
 
 export default defineConfig({
   plugins: [gridconfig() /* , sveltekit() or react() */]
@@ -22,7 +23,7 @@ export default defineConfig({
 For TypeScript, add the types for `.grid` imports, for example in `src/app.d.ts` or `src/vite-env.d.ts`:
 
 ```ts
-/// <reference types="@gridconfig/vite/client" />
+/// <reference types="gridconfig/vite/client" />
 ```
 
 ## Your first layout
@@ -58,7 +59,7 @@ Each direct child names its area with `data-grid-area`.
 
 ```svelte
 <script lang="ts">
-  import { Grid } from '@gridconfig/svelte';
+  import { Grid } from 'gridconfig/svelte';
   import layout from './profile.grid';
 </script>
 
@@ -72,7 +73,7 @@ Each direct child names its area with `data-grid-area`.
 **React**
 
 ```tsx
-import { Grid } from '@gridconfig/react';
+import { Grid } from 'gridconfig/react';
 import layout from './profile.grid';
 
 export function Profile({ user }) {
@@ -113,7 +114,7 @@ With `container: size`, the container does not get its height from its content. 
 A layout can also be a string or an object in code, with the `grid` function:
 
 ```ts
-import { grid } from '@gridconfig/core';
+import { grid } from 'gridconfig';
 
 const layout = grid`
   areas: A
@@ -126,9 +127,9 @@ const same = grid({ areas: 'A', 600: { areas: 'A B' } });
 
 With the Vite plugin, a static `grid` call compiles at build time, as a `.grid` file does. Without the plugin, it compiles in the browser, and `Grid` adds its CSS to the page. This also occurs when code makes the object from variables.
 
-With server rendering in Svelte, put `GridStyles` from `@gridconfig/svelte` around the page, for example in the root layout. Then the HTML from the server has the CSS of each of these layouts one time. Layouts from the Vite plugin do not use it.
+With server rendering in Svelte, put `GridStyles` from `gridconfig/svelte` around the page, for example in the root layout. Then the HTML from the server has the CSS of each of these layouts one time. Layouts from the Vite plugin do not use it.
 
-If your code compiles only objects in the browser, import `grid` from `@gridconfig/core/object`. It is the same function without the template form, and it does not ship the YAML parser to the browser.
+If your code compiles only objects in the browser, import `grid` from `gridconfig/object`. It is the same function without the template form, and it does not ship the YAML parser to the browser.
 
 ## Options for every layout
 
@@ -144,13 +145,13 @@ Where there is no plugin, for example in a test runner or a different bundler, m
 
 ```ts
 // src/lib/grid.ts
-import { createGrid } from '@gridconfig/core';
+import { createGrid } from 'gridconfig';
 
 export const options = { breakpoints: { md: '600..' }, tokenPrefix: 'ds' };
 export const grid = createGrid(options);
 ```
 
-Import `grid` from this file in place of `@gridconfig/core`. To compile its static calls at build time, tell the plugin where the file is:
+Import `grid` from this file in place of `gridconfig`. To compile its static calls at build time, tell the plugin where the file is:
 
 ```ts
 // vite.config.ts
@@ -161,25 +162,25 @@ gridconfig({ ...options, modules: ['./src/lib/grid.ts'] });
 
 ## The inspector
 
-In development, `Grid` loads an overlay that draws the areas, the tracks and the active step. Press Alt+Shift+G to show or hide it, or pass `debug` to `Grid` to open it on that grid. The step in the overlay follows the size of the host, and the overlay finds markup problems such as a child with no `data-grid-area`. Refer to [@gridconfig/devtools](../packages/devtools/README.md).
+In development, `Grid` loads an overlay that draws the areas, the tracks and the active step. Press Alt+Shift+G to show or hide it, or pass `debug` to `Grid` to open it on that grid. The step in the overlay follows the size of the host, and the overlay finds markup problems such as a child with no `data-grid-area`. Refer to [The inspector](./inspector.md).
 
 ## Editor support
 
-A layout is YAML, and `@gridconfig/core` has a JSON Schema for it: `@gridconfig/core/schema.json`. With the schema, the editor completes the settings, the `container` values and the flow words. It shows what a key does when you hover over it. While you type, it marks a setting with an incorrect name, and a base with no `areas`. The compiler still finds every error. The schema finds the common ones sooner.
+A layout is YAML, and `gridconfig` has a JSON Schema for it: `gridconfig/schema.json`. With the schema, the editor completes the settings, the `container` values and the flow words. It shows what a key does when you hover over it. While you type, it marks a setting with an incorrect name, and a base with no `areas`. The compiler still finds every error. The schema finds the common ones sooner.
 
 In VS Code, install the YAML extension from Red Hat, and add this to the settings of the workspace (`.vscode/settings.json`):
 
 ```json
 {
   "files.associations": { "*.grid": "yaml" },
-  "yaml.schemas": { "./node_modules/@gridconfig/core/schema.json": "*.grid" }
+  "yaml.schemas": { "./node_modules/gridconfig/schema.json": "*.grid" }
 }
 ```
 
 For one file, or in an editor with no workspace settings, put this line at the top of the file:
 
 ```yaml
-# yaml-language-server: $schema=https://unpkg.com/@gridconfig/core/schema.json
+# yaml-language-server: $schema=https://unpkg.com/gridconfig/schema.json
 ```
 
 Other editors that use the YAML language server (for example Zed and Neovim) take the same settings. To format `.grid` files with Prettier, add an override: `{ "files": "*.grid", "options": { "parser": "yaml" } }`.

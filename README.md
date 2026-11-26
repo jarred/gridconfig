@@ -26,7 +26,7 @@ areas: |
 
 ```svelte
 <script>
-  import { Grid } from '@gridconfig/svelte';
+  import { Grid } from 'gridconfig/svelte';
   import layout from './card.grid';
 </script>
 
@@ -40,11 +40,13 @@ areas: |
 
 At less than 500 px, the card is one column. From 500 px, the image is on the left. From 900 px, a third column shows `aside`. At the smaller sizes, `aside` is hidden, because their area maps do not have it.
 
-**Status:** 1.0. The format and the output are stable in each 1.x release. [Stability](spec/spec.md#stability) says what that covers.
+**Status:** 1.1. The format and the output are stable in each 1.x release. [Stability](spec/spec.md#stability) says what that covers.
 
 ```sh
-npm install @gridconfig/core @gridconfig/vite @gridconfig/svelte   # or @gridconfig/react
+npm install gridconfig
 ```
+
+The one package has the compiler, the Vite plugin, the Svelte and React components, and the inspector. Before 1.1 these were five `@gridconfig/*` packages. They still work, and [the package README](packages/gridconfig/README.md#from-the-gridconfig-packages) tells you how to change.
 
 [Getting started](docs/getting-started.md) has the Vite setup and a first layout.
 
@@ -60,6 +62,7 @@ npm install @gridconfig/core @gridconfig/vite @gridconfig/svelte   # or @gridcon
 - **Areas.** The area map draws the grid as text. An element whose area is not in the active map is hidden.
 - **Tracks and values.** `cols`, `rows`, `gap` and `padding` take px numbers, any CSS length, CSS variables (`--space`), design tokens (`{space.2}`) and simple math (`{space.2} + 4`).
 - **Flow.** `flow` arranges the content inside an area with flexbox, and it can change with the steps.
+- **Variants.** One file can have more than one layout for the same component, for example `compact` and `featured`. Each variant has its own steps. The `variant` prop of `Grid` selects one.
 - **Checks.** The compiler examines area maps, track counts and query keys. It gives the line and the column of each error.
 
 The [language reference](docs/language.md) has all of it on one page.
@@ -87,7 +90,7 @@ The compiler writes one block of CSS for the base and one `@container` block for
 }
 ```
 
-For work that CSS cannot do, `onStepChange` from `@gridconfig/core/runtime` calls a function when the active step changes, and the grid element gets a `gridstepchange` event. Refer to [the guide](docs/styling.md#react-to-a-step-in-javascript).
+For work that CSS cannot do, `onStepChange` from `gridconfig/runtime` calls a function when the active step changes, and the grid element gets a `gridstepchange` event. Refer to [the guide](docs/styling.md#react-to-a-step-in-javascript).
 
 The output uses container queries and cascade layers. All current browsers have them. The browser tests run in Chromium, Firefox and WebKit.
 
@@ -98,7 +101,7 @@ A layout is plain data. Write it in a `.grid` file (YAML, the first choice), in 
 ```ts
 import card from './card.grid';
 
-import { grid } from '@gridconfig/core';
+import { grid } from 'gridconfig';
 
 const inline = grid`
   areas: A
@@ -114,29 +117,26 @@ With the Vite plugin, `.grid` files and static `grid` calls compile at build tim
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite';
-import { gridconfig } from '@gridconfig/vite';
+import { gridconfig } from 'gridconfig/vite';
 
 export default defineConfig({
   plugins: [gridconfig({ breakpoints: { md: '600..' } }) /* , sveltekit() or react() */]
 });
 ```
 
-Without the plugin, a layout compiles when the code runs. This also occurs when code makes an object from variables. Then `Grid` puts its CSS on the page one time. Code that only compiles objects can import `grid` from `@gridconfig/core/object`, which leaves out the YAML parser.
+Without the plugin, a layout compiles when the code runs. This also occurs when code makes an object from variables. Then `Grid` puts its CSS on the page one time. Code that only compiles objects can import `grid` from `gridconfig/object`, which leaves out the YAML parser.
 
 In development, `Grid` loads an inspector that draws the areas, the tracks and the active step. Press Alt+Shift+G to show it.
 
 ## Repository structure
 
-| Path                   | Package                             | What it is                                                                                                                                                                                              |
-| ---------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `spec/`                |                                     | The spec, the browser test fixtures (`spec/fixtures`), and three research notes on Tailwind, StyleX and Taffy (explorations, not plans).                                                                |
-| `docs/`                |                                     | The guide.                                                                                                                                                                                              |
-| `packages/core`        | `@gridconfig/core`                  | Parser, compiler, `grid` and `createGrid`, types. `./object` is the same without the YAML parser. `./runtime` has the small parts that an adapter uses. `./schema.json` is the JSON Schema for editors. |
-| `packages/vite`        | `@gridconfig/vite`                  | The Vite plugin: loads `.grid` files, compiles static `grid` calls, and bundles the CSS.                                                                                                                |
-| `packages/svelte`      | `@gridconfig/svelte`                | `Grid` for Svelte 5, and `GridStyles` for server rendering of layouts compiled at runtime.                                                                                                              |
-| `packages/react`       | `@gridconfig/react`                 | `Grid` for React 19.                                                                                                                                                                                    |
-| `packages/devtools`    | `@gridconfig/devtools`              | The inspector overlay: areas, authored tracks, the active step, and checks of the markup.                                                                                                               |
-| `packages/conformance` | `@gridconfig/conformance` (private) | Loads the fixtures in a real browser, and compares the layout that the browser makes with the expected result.                                                                                          |
+| Path                                                   | Package                             | What it is                                                                                                                                                                  |
+| ------------------------------------------------------ | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `spec/`                                                |                                     | The spec, the browser test fixtures (`spec/fixtures`), and three research notes on Tailwind, StyleX and Taffy (explorations, not plans).                                    |
+| `docs/`                                                |                                     | The guide.                                                                                                                                                                  |
+| `packages/gridconfig`                                  | `gridconfig`                        | All of GridConfig. `src/core` is the parser and the compiler, `src/vite` the Vite plugin, `src/svelte` and `src/react` the `Grid` components, `src/devtools` the inspector. |
+| `packages/conformance`                                 | `@gridconfig/conformance` (private) | Loads the fixtures in a real browser, and compares the layout that the browser makes with the expected result.                                                              |
+| `packages/core`, `vite`, `svelte`, `react`, `devtools` | `@gridconfig/*` (deprecated)        | The names before 1.1. Each one only re-exports a part of `gridconfig`, so that old imports continue to work in 1.x.                                                         |
 
 Planned: a CLI, adapters for Vue, Astro and Web Components, plugins for other bundlers, and an editor extension for `.grid` files.
 
@@ -146,17 +146,17 @@ You must have Node 22.18 or later, and pnpm.
 
 ```sh
 pnpm install
-pnpm test          # Node tests in core, vite, devtools, react and svelte
+pnpm test          # Node tests of the compiler, the Vite plugin, the inspector and the components
 pnpm test:browser  # fixtures, page CSS and the inspector in Chromium (BROWSER=firefox or webkit for the others)
 pnpm test:browsers # the same in all three
 pnpm check         # type-check
 pnpm lint          # Prettier and ESLint
-pnpm build         # build each package
+pnpm build         # build the package
 ```
 
 Before the first browser test, install the browsers: `pnpm --filter @gridconfig/conformance exec playwright install chromium firefox webkit`. On some Macs, Playwright's Firefox does not start ("Could not find profile folder"). CI runs Firefox on Linux, so a local Firefox run is optional.
 
-If you change the format, change the [spec](spec/spec.md) first, then the compiler and its tests in `packages/core`, then the fixtures in `spec/fixtures`.
+If you change the format, change the [spec](spec/spec.md) first, then the compiler and its tests in `packages/gridconfig`, then the fixtures in `spec/fixtures`.
 
 ## License
 

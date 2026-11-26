@@ -82,4 +82,4 @@ From 600 px, `B` is `row start stretch`: the defaults, not `row center start`. W
 
 Flow only sets the area. For the children (`flex-grow`, `order`, `align-self`, margins), use normal CSS. A child can also be a `Grid` with its own layout.
 
-Next: [Styling and CSS](./styling.md).
+Next: [Variants](./variants.md).

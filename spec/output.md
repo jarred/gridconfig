@@ -19,6 +19,7 @@ Part of the [GridConfig spec](./spec.md). This part is normative. It describes t
 - The host is the query container, because a grid cannot query its own size.
 - Children must be **direct children** of the grid element. Each child gives its cell with `data-grid-area`.
 - The layout does not place a child that has no `data-grid-area`.
+- The grid element can have `data-grid-variant`, with the name of a [variant](./format.md#variants). Without it, the default layout applies. An adapter gives this as a `variant` setting of its grid component.
 - Layouts can nest. A nested host is in a cell. The shared base rules give it `width: 100%; height: 100%`. The host can be the area element: it then has `data-grid-host` and `data-grid-area`. An adapter gives this as an `area` setting of its grid component.
 
 ## CSS contract
@@ -112,13 +113,38 @@ This is example output for the `hero` example in the [spec overview](./spec.md).
 }
 ```
 
+## Variants output
+
+A layout with variants writes the rules of each variant with its own selector. The selectors do not overlap. Thus only one variant applies to a grid element.
+
+- The default layout: `[data-grid-layout="card"]:not(:where([data-grid-variant="compact"], [data-grid-variant="featured"]))`. It applies with no attribute, and with a name that is not a variant of the layout.
+- A variant: `[data-grid-layout="card"]:where([data-grid-variant="compact"])`.
+- `:where()` has zero specificity. Thus each selector has the same specificity as `[data-grid-layout="card"]`. The CSS of a page wins over a variant in the same way as over a layout with no variants.
+- All the variants use the same `grid-area` rules and the same host rule. Each variant has its own base block, its own `@container` blocks, its own flow rules and its own hide rules.
+
+```css
+[data-grid-layout='card']:where([data-grid-variant='compact']) {
+	--grid-gap: 0;
+	--grid-padding: 0;
+	grid-template-columns: repeat(1, minmax(0, 1fr));
+	grid-template-rows: repeat(1, auto);
+	grid-template-areas: 'text';
+	--grid-step: base;
+	--grid-variant: compact;
+}
+```
+
+**`--grid-variant`.** The base block of each layout sets `--grid-variant` on the grid element: the name of the variant, or `default`. A layout with no variants also sets `default`. Thus a nested layout never gets the variant of its parent. Content can use a style query: `@container style(--grid-variant: compact)`.
+
+`compileLayout` gives the names of the variants in `variants`, in source order. A layout with no variants has no `variants`.
+
 ## Delivery
 
 The page must have the shared base one time, and the CSS of each layout one time. There are two routes.
 
 **Build plugin.** A layout that compiles at build time imports its CSS as CSS modules. A `.grid` file, a `.yaml?grid` import, and a static `grid` call each import two modules. One module is the shared base in the layer of the layout. The other module is the CSS of the layout. The bundler then delivers the CSS as it delivers other CSS: one time for each page, in a stylesheet, also with server rendering. In development, a change to a layout updates the styles, and the page does not reload. The compiled layout then has `bundled: true` and an empty `css`. An adapter must not inject the CSS of a bundled layout.
 
-**Runtime.** A layout that compiles when the code runs has its CSS in `css`. The page must have `baseCssFor(layer)` and `css`, one time each. `@gridconfig/core/runtime` has two functions for an adapter:
+**Runtime.** A layout that compiles when the code runs has its CSS in `css`. The page must have `baseCssFor(layer)` and `css`, one time each. `gridconfig/runtime` has two functions for an adapter:
 
 - `sheetsOf(layout)` gives the stylesheets of a layout: the base in its layer, and its own CSS. Each has an `id`. A bundled layout has none.
 - `mountStyles(layout)` puts these stylesheets in the head of the document, and returns a function that releases them. An adapter calls it when it adds a grid to the page, and calls the result when it removes the grid. Each stylesheet is on the page one time, in a `<style data-gridconfig="…">` element, for all the grids that use it. `mountStyles` removes the stylesheet of a layout with the last grid that uses it.
@@ -169,13 +195,13 @@ Content can use a style query to target a step. The custom property inherits, so
 }
 ```
 
-A nested layout sets its own value for its subtree. JavaScript reads the value with `readStep(grid)` from `@gridconfig/core/runtime`. It gives the key as the author wrote it. `getComputedStyle(grid).getPropertyValue('--grid-step')` gives the same value in Chromium and Firefox. But WebKit puts an empty comment (`/**/`) between two tokens that can join. Thus `..300` becomes `./**/.300`. `readStep` removes these comments. Style queries for custom properties are in all current browsers (Baseline in 2026). An older browser ignores the rule.
+A nested layout sets its own value for its subtree. JavaScript reads the value with `readStep(grid)` from `gridconfig/runtime`. It gives the key as the author wrote it. `getComputedStyle(grid).getPropertyValue('--grid-step')` gives the same value in Chromium and Firefox. But WebKit puts an empty comment (`/**/`) between two tokens that can join. Thus `..300` becomes `./**/.300`. `readStep` removes these comments. Style queries for custom properties are in all current browsers (Baseline in 2026). An older browser ignores the rule.
 
 Use the style query, and do not copy the size conditions of a step to page CSS. A copy of the conditions tells you that a step matches, but not that it is active.
 
 ### The active step in JavaScript
 
-`@gridconfig/core/runtime` has `onStepChange`. It tells code when the active step of a layout changes.
+`gridconfig/runtime` has `onStepChange`. It tells code when the active step of a layout changes.
 
 ```ts
 onStepChange(target: Element, listener?: (change: StepChange) => void, options?: { immediate?: boolean }): () => void
@@ -190,9 +216,10 @@ type StepChange = { step: string; previous: string | null; layout: string; grid:
 - The call comes after the browser applies the styles of the new step, and before it paints.
 - While a grid has one listener or more, the grid element also gets the event `gridstepchange` for each change. The event bubbles and is `composed`. Its `detail` is the `StepChange`. A call with no listener is permitted. It only starts the events.
 - The result is a function that stops the listener. When the last listener of a grid stops, the function stops its observation of the host.
+- A change of `data-grid-variant` on the grid element can change the active step with no change of size. It is a change of the value, and it gives a call.
 - If the layout has no CSS on the page yet, `--grid-step` has no value. Then there is no call, and the first value that comes is the start value.
 
-**Method.** The function reads `--grid-step` from the computed style of the grid element. Thus its result is always the same as the result of the CSS, also when page CSS changes the size of the host. It does not calculate the conditions of the steps again. One `ResizeObserver` for each document watches the hosts that have a listener. The observer calls the function after layout, when the computed styles are up to date. The function reads the value of each host that changed size before it calls a listener, because a listener can change styles.
+**Method.** The function reads `--grid-step` from the computed style of the grid element. Thus its result is always the same as the result of the CSS, also when page CSS changes the size of the host. It does not calculate the conditions of the steps again. One `ResizeObserver` for each document watches the hosts that have a listener. The observer calls the function after layout, when the computed styles are up to date. The function reads the value of each host that changed size before it calls a listener, because a listener can change styles. A `MutationObserver` for each watched grid element reads the value again when `data-grid-variant` changes.
 
 Each adapter gives the same thing as a setting of its grid component (`onstepchange` in Svelte, `onStepChange` in React). The component watches only when the setting has a value, and it stops when the component goes away.
 
@@ -209,14 +236,16 @@ createGrid(options): typeof grid                 // a `grid` with options of its
 parseLayout(source: string, options?): Layout     // YAML text
 parseLayoutObject(input: LayoutInput, options?): Layout
 defaultNameFor(path: string): string              // the `defaultName` of a layout file
-compileLayout(source: string | Layout, options?): { name: string; css: string; layer: string | null; areas: string[]; warnings: Warning[]; bundled?: true }
+compileLayout(source: string | Layout, options?): { name: string; css: string; layer: string | null; areas: string[]; variants?: string[]; warnings: Warning[]; bundled?: true }
 baseCss: string                       // the shared base rules in the default layer
 baseCssFor(layer: string | null): string  // the shared base rules in a given layer
 ```
 
 `options`: `tokenPrefix`, `tokenVar`, `defaultName`, `layer`, `debug`, `breakpoints`. The tag form takes no options of its own.
 
-**Entries.** `@gridconfig/core` has all of the API. `@gridconfig/core/object` is the same API without the YAML parser, for code that writes layouts as objects. Its `grid` and `createGrid` take an object only, it has no `parseLayout`, and its `compileLayout` takes a parsed layout only. A build plugin compiles the static calls of its `grid` in the same way. `@gridconfig/core/runtime` has the parts for the browser that do not use the compiler. These parts are the attribute names, the base rules, the functions that match a step, the stylesheets of a runtime layout, `onStepChange`, and `readStep`.
+**Entries.** `gridconfig` has all of the API. `gridconfig/object` is the same API without the YAML parser, for code that writes layouts as objects. Its `grid` and `createGrid` take an object only, it has no `parseLayout`, and its `compileLayout` takes a parsed layout only. A build plugin compiles the static calls of its `grid` in the same way. `gridconfig/runtime` has the parts for the browser that do not use the compiler. These parts are the attribute names, the base rules, the functions that match a step, the stylesheets of a runtime layout, `onStepChange`, and `readStep`.
+
+The other entries are the build plugin (`gridconfig/vite`, with the types for `.grid` imports in `gridconfig/vite/client`), the adapters (`gridconfig/svelte` and `gridconfig/react`), the inspector (`gridconfig/devtools`), and the JSON Schema (`gridconfig/schema.json`). The packages of 1.0 re-export them: `@gridconfig/core` is `gridconfig`, and `@gridconfig/vite` is `gridconfig/vite`, for example.
 
 **Options of a project.** All the layouts of a project must compile with the same `breakpoints`, `tokenPrefix`, and `layer`, at build time and when the code runs. There are two ways to do this, and a project can use both.
 
@@ -229,8 +258,8 @@ The `modules` option of the build plugin is a list of the modules that export a 
 
 `breakpoints` is a map from a name to a query, for example `{ md: '600..' }`. Refer to [Named breakpoints](./format.md#named-breakpoints). In TypeScript, the object form types the names from its own `breakpoints` key as keys. A `grid` from `createGrid` also types the names from the options of `createGrid`.
 
-`debug: true` adds data for development tools. Refer to [Inspector](../packages/devtools/README.md). Use it in development only, because it makes the CSS larger.
+`debug: true` adds data for development tools. Refer to [the inspector](../docs/inspector.md). Use it in development only, because it makes the CSS larger.
 
 `layer` is a name, `true` (the default name `gridconfig`), or `false` (no layer). A name can have dots for a nested layer. An invalid name is an error. So is a name that CSS reserves, for example `initial` or `revert`.
 
-`css` is only the per-layout part. The page must also have the base rules from `baseCssFor(layer)`. `bundled` is `true` when a build plugin delivers the CSS. Then `css` is empty. Refer to [Delivery](#delivery). `layer` is the layer that the compiler used, or `null`. `areas` is a list of each area name. Thus generated code can give typed access.
+`css` is only the per-layout part. The page must also have the base rules from `baseCssFor(layer)`. `bundled` is `true` when a build plugin delivers the CSS. Then `css` is empty. Refer to [Delivery](#delivery). `layer` is the layer that the compiler used, or `null`. `areas` is a list of each area name, in all the variants. Thus generated code can give typed access.

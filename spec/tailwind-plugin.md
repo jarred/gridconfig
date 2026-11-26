@@ -109,7 +109,7 @@ A sketch of the plugin:
 ```js
 import plugin from 'tailwindcss/plugin';
 import { parse } from 'postcss-js';
-import { compileLayout, baseCssFor } from '@gridconfig/core';
+import { compileLayout, baseCssFor } from 'gridconfig';
 
 export default plugin.withOptions((options) => ({ addBase, addComponents }) => {
 	const layouts = loadLayouts(options.layouts);

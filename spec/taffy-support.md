@@ -10,7 +10,7 @@ GridConfig can support Taffy. Taffy has each layout feature that a GridConfig la
 
 The work is on the GridConfig side. The compiler makes only CSS today, and Taffy cannot read CSS rules. A Taffy target needs three things that do not exist:
 
-1. **A resolved layout.** A function that takes a layout and a container size, and gives the values that apply at that size. The inspector has this function as a prototype (`resolve` in `packages/devtools/src/model.ts`).
+1. **A resolved layout.** A function that takes a layout and a container size, and gives the values that apply at that size. The inspector has this function as a prototype (`resolve` in `packages/gridconfig/src/devtools/model.ts`).
 2. **Values as data.** The compiler keeps each value as a CSS string. A Taffy target needs numbers and track lists. Some values cannot go to Taffy at all, for example `var(--x)` with no known value.
 3. **The container query.** In a browser, `@container` selects the step. Taffy has no container queries. The program that uses Taffy must select the step, with the size of the host.
 
@@ -102,7 +102,7 @@ type ResolvedLayout = {
 
 The function does the three jobs of the browser:
 
-1. It finds the steps that match the size, with `matches` from `@gridconfig/core/runtime`.
+1. It finds the steps that match the size, with `matches` from `gridconfig/runtime`.
 2. For each property, it takes the value of the last matching step that sets it. The steps are in cascade order already. The compiler has proved that this step is the one winner.
 3. It changes each value to data. Refer to [Problem 2](#problem-2-values).
 
