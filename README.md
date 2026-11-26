@@ -62,7 +62,7 @@ The one package has the compiler, the Vite plugin, the Svelte and React componen
 - **Areas.** The area map draws the grid as text. An element whose area is not in the active map is hidden.
 - **Tracks and values.** `cols`, `rows`, `gap` and `padding` take px numbers, any CSS length, CSS variables (`--space`), design tokens (`{space.2}`) and simple math (`{space.2} + 4`).
 - **Flow.** `flow` arranges the content inside an area with flexbox, and it can change with the steps.
-- **Variants.** One file can have more than one layout for the same component, for example `compact` and `featured`. Each variant has its own steps. The `variant` prop of `Grid` selects one.
+- **Variants.** One file can have more than one layout for the same component. A key such as `.compact` or `500 .compact` is a step of a variant, next to the same step of the default layout. The `variant` prop of `Grid` selects one.
 - **Checks.** The compiler examines area maps, track counts and query keys. It gives the line and the column of each error.
 
 The [language reference](docs/language.md) has all of it on one page.

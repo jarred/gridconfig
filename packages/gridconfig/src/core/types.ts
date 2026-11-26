@@ -27,8 +27,13 @@ export type FlowInput = {
 };
 
 export type Step = {
-	/** The query key this step was written under; undefined for the base step. */
+	/** The key this step was written under, as written; undefined for the base step. */
 	key?: string;
+	/**
+	 * The key without its variant term, for `--grid-step`: `md` for `md .compact`. Undefined for a
+	 * step of the default layout, which uses its key, and for the base step of a variant.
+	 */
+	label?: string;
 	/** The container sizes where the step matches; undefined for the base step, which matches every size. */
 	when?: Condition;
 	/** CSS values: the value grammar has already been applied. */
@@ -168,6 +173,7 @@ export type QueryKey =
 	| `${number}/${string}`
 	| `${string} ${string}`
 	| `${string},${string}`
+	| `.${string}`
 	| 'portrait'
 	| 'landscape';
 
@@ -188,14 +194,6 @@ export type StepInput = {
 };
 
 /**
- * A variant written as a plain object: a complete layout body, with its own base settings and its
- * own query steps. It shares `name`, `container` and `breakpoints` with the default layout.
- */
-export type VariantInput<B extends string = never, P extends string = never> = StepInput & {
-	[K in QueryKey | B | P]?: StepInput;
-};
-
-/**
  * A layout written as a plain object. It has the same shape as the YAML form. `B` is the names of
  * the breakpoints that the layout can use as keys. `P` is the names from the options of
  * `createGrid`: they can also be keys, but the layout does not define them.
@@ -206,9 +204,4 @@ export type LayoutInput<B extends string = never, P extends string = never> = St
 	container?: 'size' | 'inline-size';
 	/** Named breakpoints: a name and a query, for example `md: 600..`. Names can be query terms. */
 	breakpoints?: Record<B, string | number>;
-	/**
-	 * Other layouts for the same component and the same container sizes. The grid element selects
-	 * one with `data-grid-variant`. Without it, the top level applies.
-	 */
-	variants?: Record<string, VariantInput<NoInfer<B>, P>>;
 } & { [K in QueryKey | NoInfer<B> | P]?: StepInput };

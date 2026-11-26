@@ -195,7 +195,7 @@ areas: A
 
 test('selectVariant gives the steps of the variant on the grid element', () => {
 	const info = compileLayout(
-		'name: v\nareas: A\n300:\n  gap: 4\nvariants:\n  wide:\n    areas: A B\n    600:\n      gap: 8',
+		'name: v\nareas: A\n300:\n  gap: 4\n.wide:\n  areas: A B\n600 .wide:\n  gap: 8',
 		{ debug: true }
 	).debug!;
 	const wide = selectVariant(info, 'wide');

@@ -136,7 +136,7 @@ A layout with variants writes the rules of each variant with its own selector. T
 
 **`--grid-variant`.** The base block of each layout sets `--grid-variant` on the grid element: the name of the variant, or `default`. A layout with no variants also sets `default`. Thus a nested layout never gets the variant of its parent. Content can use a style query: `@container style(--grid-variant: compact)`.
 
-`compileLayout` gives the names of the variants in `variants`, in source order. A layout with no variants has no `variants`.
+`compileLayout` gives the names of the variants in `variants`, in the order of their first key. A layout with no variants has no `variants`.
 
 ## Delivery
 

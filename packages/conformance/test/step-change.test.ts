@@ -148,11 +148,10 @@ name: card
 areas: A
 150:
   gap: 4
-variants:
-  tight:
-    areas: A
-    120:
-      gap: 2
+.tight:
+  areas: A
+120 .tight:
+  gap: 2
 `);
 	const page = await browser.newPage();
 	await page.setContent(`<style>

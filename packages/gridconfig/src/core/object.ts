@@ -36,7 +36,6 @@ export type {
 	Step,
 	StepInput,
 	Variant,
-	VariantInput,
 	Warning
 } from './types.ts';
 export { compileValue } from './values.ts';

@@ -13,7 +13,7 @@ From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridco
 
 **Variants** ([spec](./spec/format.md#variants), [guide](./docs/variants.md))
 
-- The key `variants` gives other layouts for the same component, at the same container sizes. Each variant has its own base step and its own steps. It shares `name`, `container` and `breakpoints` with the default layout, and it does not inherit from it.
+- A key with a variant term is a step of a variant: `.compact` is its base step, and `500 .compact` is a step at 500 px. A variant is another layout for the same component at the same container sizes. It shares `name`, `container` and `breakpoints` with the default layout, and it does not inherit from it.
 - The `variant` prop of `Grid` (Svelte and React) sets `data-grid-variant` on the grid element. With no variant, or a name that the layout does not have, the default layout applies.
 - The grid element has `--grid-variant`: the name of the variant, or `default`. Each layout sets it.
 - `onStepChange` and the `gridstepchange` event follow a change of the variant.

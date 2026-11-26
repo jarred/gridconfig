@@ -326,6 +326,11 @@ function addBreakpoints(
 			);
 		if (typeof query !== 'string' && typeof query !== 'number')
 			throw new LayoutError(`The breakpoint "${name}" must be a query, for example 600..`, at);
+		if ([...String(query).matchAll(VARIANT_TERM)].length)
+			throw new LayoutError(
+				`The breakpoint "${name}" has a variant term. A breakpoint is a size only: put the variant in the key, for example "${name} .compact"`,
+				at
+			);
 		// A breakpoint cannot use another name, so the order of the names does not matter.
 		names.set(name, parseQuery(String(query), new Map(), at));
 	}
@@ -340,19 +345,60 @@ function breakpointNames(own: unknown, shared: unknown): Map<string, Condition> 
 	return names;
 }
 
-/** The query steps of a layout or of a variant: each key that is not a top-level key. */
-function parseQuerySteps(
+/** A variant term in a key: `.compact`. A range such as `..600` has a digit after its dots. */
+const VARIANT_TERM = /(^|[\s,])\.([A-Za-z_][\w-]*)(?=$|[\s,])/g;
+
+/**
+ * Splits a key into its variant and its query. `md .compact` gives the variant `compact` and the
+ * query `md`. `.compact` alone gives the variant and no query: the base step of the variant. A key
+ * with no variant term is a step of the default layout, and keeps its text.
+ */
+function splitKey(key: string): { variant?: string; query?: string } {
+	const found = [...key.matchAll(VARIANT_TERM)].map((m) => m[2]);
+	if (!found.length) return { query: key };
+	if (found.length > 1)
+		throw new LayoutError(
+			`"${key}" has more than one variant term (${found.map((v) => `.${v}`).join(', ')}). A key can select one variant`,
+			[key]
+		);
+	const variant = found[0];
+	if (variant.toLowerCase() === 'default')
+		throw new LayoutError(
+			'".default" cannot be a variant: the default layout is the keys with no variant term',
+			[key]
+		);
+	const rest = key
+		.replace(VARIANT_TERM, '$1')
+		.replace(/\s*,\s*/g, ', ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	if (!rest) return { variant };
+	if (/^,|,$|, ,/.test(rest))
+		throw new LayoutError(
+			`In "${key}", the variant term .${variant} is a part of its own. Put it next to a query term (for example "600 .${variant}"), or alone for the base step of the variant`,
+			[key]
+		);
+	return { variant, query: rest };
+}
+
+/**
+ * The steps of the keys that are not top-level keys. A key with no variant term is a step of the
+ * default layout. A key with a variant term (`.compact`, `md .compact`) is a step of that variant.
+ * Variants come in the order of their first key.
+ */
+function parseKeySteps(
 	obj: Record<string, unknown>,
-	skip: (key: string) => boolean,
 	container: Layout['container'],
 	names: Map<string, Condition>,
 	options: CompileOptions
-): Step[] {
+): { queries: Step[]; variants: Map<string, { base?: Step; queries: Step[] }> } {
 	const queries: Step[] = [];
+	const variants = new Map<string, { base?: Step; queries: Step[] }>();
 	for (const [key, value] of Object.entries(obj)) {
-		if (skip(key) || value === undefined) continue;
-		const when = parseQuery(key, names, [key]);
-		if (container === 'inline-size' && usesHeight(when))
+		if (TOP_LEVEL.has(key) || value === undefined) continue;
+		const { variant, query } = splitKey(key);
+		const when = query === undefined ? undefined : parseQuery(query, names, [key]);
+		if (when && container === 'inline-size' && usesHeight(when))
 			throw new LayoutError(
 				`"${key}" needs the height of the container. Set \`container: size\` at the top level and give the host a height, or use a width query`,
 				[key]
@@ -361,53 +407,40 @@ function parseQuerySteps(
 			throw new LayoutError(`"${key}" must be a mapping`, [key]);
 
 		const step = parseStep(value as Record<string, unknown>, key, options);
-		step.when = when;
-		queries.push(step);
+		if (variant === undefined) {
+			step.when = when;
+			queries.push(step);
+			continue;
+		}
+		let entry = variants.get(variant);
+		if (!entry) variants.set(variant, (entry = { queries: [] }));
+		if (when) {
+			step.when = when;
+			step.label = query;
+			entry.queries.push(step);
+		} else entry.base = step;
 	}
-	return queries;
+	return { queries, variants };
 }
 
-/** Keys that only the top level can have. A variant shares them with the default layout. */
-const SHARED = ['name', 'container', 'breakpoints', 'variants'];
-
 /**
- * `variants`: a map from a name to a complete layout body, with its own base step and steps.
- * A variant does not inherit settings or steps from the default layout. It shares only `name`,
- * `container` and `breakpoints`.
+ * The variants, each with its steps in cascade order. The base step of a variant is its key with
+ * only the variant term (`.compact`). It must set `areas`, because a variant does not inherit from
+ * the default layout.
  */
-function parseVariants(
-	source: unknown,
-	container: Layout['container'],
-	names: Map<string, Condition>,
-	options: CompileOptions
-): Variant[] {
-	if (!source || typeof source !== 'object' || Array.isArray(source))
-		throw new LayoutError('`variants` must be a mapping from a variant name to a layout', [
-			'variants'
-		]);
-	return Object.entries(source as Record<string, unknown>).map(([variant, body]) => {
-		const at = ['variants', variant];
-		if (!IDENT.test(variant)) throw new LayoutError(`"${variant}" is not a valid variant name`, at);
-		if (variant.toLowerCase() === 'default')
+function orderVariants(found: Map<string, { base?: Step; queries: Step[] }>): Variant[] {
+	return [...found].map(([name, { base, queries }]) => {
+		if (!base)
 			throw new LayoutError(
-				'"default" cannot be the name of a variant: the default layout is the top level of the file',
-				at
+				`The variant "${name}" has steps but no base step. Add the key ".${name}" with \`areas\`: a variant does not inherit from the default layout`,
+				[queries[0].key!]
 			);
-		if (!body || typeof body !== 'object' || Array.isArray(body))
-			throw new LayoutError(`The variant "${variant}" must be a mapping`, at);
-		return inVariant(variant, () => {
-			const obj = body as Record<string, unknown>;
-			for (const k of SHARED)
-				if (k in obj)
-					throw new LayoutError(
-						`\`${k}\` can only be set at the top level. A variant shares it with the default layout`,
-						[k]
-					);
-			const base = parseStep(obj, undefined, options);
-			if (!base.areas) throw new LayoutError('The base step must set `areas`', []);
-			const queries = parseQuerySteps(obj, (k) => SETTINGS.has(k), container, names, options);
-			return { name: variant, steps: orderSteps([base, ...queries]) };
-		});
+		if (!base.areas)
+			throw new LayoutError(
+				`".${name}" is the base step of the variant "${name}", so it must set \`areas\`. A variant does not inherit from the default layout`,
+				[base.key!]
+			);
+		return { name, steps: inVariant(name, () => orderSteps([base, ...queries])) };
 	});
 }
 
@@ -429,7 +462,7 @@ export function parseLayoutObject(
 			throw new LayoutError('A layout must be an object (a YAML mapping)');
 		assertPlain(raw, []);
 		const obj = raw as Record<string, unknown>;
-		for (const k of ['name', 'container', 'breakpoints', 'variants'])
+		for (const k of ['name', 'container', 'breakpoints'])
 			if (obj[k] === null) throw new LayoutError(`\`${k}\` has no value`, [k]);
 
 		let name = obj.name;
@@ -453,14 +486,9 @@ export function parseLayoutObject(
 
 		const names = breakpointNames(obj.breakpoints, options.breakpoints);
 
-		// Before 1.1, `variants` was not a key, and a breakpoint could have the name `variants`. Such
-		// a layout keeps its meaning: there, `variants` is a query key.
-		const hasVariants = obj.variants !== undefined && !names.has('variants');
-		const skip = (key: string) => TOP_LEVEL.has(key) || (hasVariants && key === 'variants');
-		const steps = orderSteps([base, ...parseQuerySteps(obj, skip, container, names, options)]);
-		const variants = hasVariants
-			? parseVariants(obj.variants, container, names, options)
-			: undefined;
+		const found = parseKeySteps(obj, container, names, options);
+		const steps = orderSteps([base, ...found.queries]);
+		const variants = found.variants.size ? orderVariants(found.variants) : undefined;
 		return {
 			name: name as string,
 			container,

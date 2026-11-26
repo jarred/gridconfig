@@ -1,20 +1,23 @@
-# Three layouts of one card at the same sizes. Each variant has its own steps.
+# Three layouts of one card at the same sizes. A key with a variant term is a step of that variant.
 areas: |
   image
   text
+
+.compact:
+  areas: text
+
+.featured:
+  gap: 8
+  areas: |
+    image image
+    text  text
+
 300:
   cols: 100 1fr
   areas: image text
 
-variants:
-  compact:
-    areas: text
-    300:
-      areas: text badge
-  featured:
-    gap: 8
-    areas: |
-      image image
-      text  text
-    300:
-      areas: image text badge
+300 .compact:
+  areas: text badge
+
+300 .featured:
+  areas: image text badge

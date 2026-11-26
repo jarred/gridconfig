@@ -28,6 +28,12 @@ type Axis = 'cols' | 'rows';
 /** What a step writes to the grid element. Nothing is inherited: the cascade does that. */
 type Emitted = { cols?: string; rows?: string; areas?: string[][]; gap?: string; padding?: string };
 
+/**
+ * The name of a step in `--grid-step` and in the debug data: the key without its variant term
+ * (`md` for `md .compact`). The base step of the layout, or of a variant, has none.
+ */
+const stepName = (s: Step) => (s.when ? (s.label ?? s.key) : undefined);
+
 /** Track count of a track list, or null when it can't be known statically (e.g. auto-fill). */
 function countTracks(list: string): number | null {
 	let n = 0;
@@ -76,7 +82,7 @@ function declarations(e: Emitted, step: Step): string[] {
 		d.push(`grid-template-areas: ${e.areas.map((row) => `'${row.join(' ')}'`).join(' ')};`);
 	if (step.css) d.push(step.css.endsWith(';') ? step.css : `${step.css};`);
 	// Every step sets it, so the cascade gives the active step: the last step that matches.
-	d.push(`${STEP_PROPERTY}: ${step.key ?? 'base'};`);
+	d.push(`${STEP_PROPERTY}: ${stepName(step) ?? 'base'};`);
 	return d;
 }
 
@@ -175,7 +181,8 @@ type Body = {
 
 /** Checks one body and calculates what each step writes. */
 function analyse(layout: Layout, steps: Step[], sel: string, variant: string | undefined): Body {
-	const path = (i: number, key: string): Path => (i === 0 ? [key] : [steps[i].key!, key]);
+	const path = (i: number, key: string): Path =>
+		steps[i].key === undefined ? [key] : [steps[i].key!, key];
 
 	const emit: Emitted[] = steps.map((s, i) => ({
 		areas: s.areas,
@@ -220,7 +227,7 @@ const debugSteps = (body: Body): DebugStep[] =>
 	body.steps.map((s, i) => {
 		const e = body.emit[i];
 		return {
-			key: s.key ?? null,
+			key: stepName(s) ?? null,
 			...(s.when && { when: s.when }),
 			...(e.cols && { cols: e.cols }),
 			...(e.rows && { rows: e.rows }),
@@ -255,10 +262,7 @@ function build(layout: Layout, options: CompileOptions): CompiledLayout {
 	const warnings: Warning[] = bodies.flatMap((b) =>
 		b.variant === undefined
 			? b.warnings
-			: b.warnings.map((w) => ({
-					message: `Variant "${b.variant}": ${w.message}`,
-					path: ['variants', b.variant!, ...w.path]
-				}))
+			: b.warnings.map((w) => ({ ...w, message: `Variant "${b.variant}": ${w.message}` }))
 	);
 
 	// Every area name of the layout. A body hides each name that its active map does not have,
