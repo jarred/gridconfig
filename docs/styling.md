@@ -125,6 +125,18 @@ areas: A
 
 Custom properties are the most useful case: set them per step, and use them in the CSS of the content. Two `css` values that overlap give a warning, because the compiler cannot examine them.
 
+## The size of the host
+
+Each grid element has `--grid-host-w` and `--grid-host-h`: the size of the host, in px. Any element in the grid can use them, also inside a nested layout that only measures its own width:
+
+```css
+.pad {
+  height: calc(var(--grid-host-h) * 0.09);
+}
+```
+
+`--grid-host-h` is the height of the nearest container that has a height. A layout with `container: size` gives its own host. A layout with `inline-size` has no height of its own, so it gives the height of the nearest outer `size` layout. A nested layout sets its own values. Sometimes a nested layout must use the size of an outer layout. Then copy the size to a property of your own in the outer layout (`css: '--screen-h: var(--grid-host-h)'`). Register that property as a `<length>` with `@property`.
+
 ## Nested layouts
 
 An area can hold a `Grid` with its own layout. The nested layout measures its area, not the page. Its gap, padding and `--grid-step` do not come from the parent.

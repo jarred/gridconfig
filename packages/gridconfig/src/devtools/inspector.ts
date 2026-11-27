@@ -13,6 +13,7 @@ import {
 	parseTrackSizes,
 	resolve,
 	selectVariant,
+	usedVariables,
 	stepLabel,
 	trackStarts,
 	type Finding,
@@ -424,6 +425,18 @@ export function install(): Controller | null {
 				infoItems.push('no debug data: compile with debug: true for steps and authored values');
 		}
 
+		// Checks of the values: custom properties with no value, and page CSS that wins over the
+		// padding or the gap of the layout.
+		const missing: { name: string; where: string }[] = [];
+		const overridden: { property: string; layout: string; page: string }[] = [];
+		if (grid) {
+			const cs = getComputedStyle(grid);
+			if (info)
+				for (const [name, where] of usedVariables(info))
+					if (!cs.getPropertyValue(name).trim()) missing.push({ name, where });
+			overridden.push(...pageOverrides(grid));
+		}
+
 		const list: Finding[] = diagnose({
 			hostSize: contentSize(host),
 			hasGrid: !!grid,
@@ -432,6 +445,8 @@ export function install(): Controller | null {
 			mapped,
 			container: info?.container ?? null,
 			warnings: info?.warnings ?? [],
+			missing,
+			overridden,
 			unknownVariant: selected?.unknown ?? null,
 			variants: Object.keys(data?.variants ?? {})
 		});
@@ -474,6 +489,43 @@ export function install(): Controller | null {
 		count.textContent = String(list.length);
 		count.className = `count ${list.some((f) => f.level === 'error') ? 'error' : list.some((f) => f.level === 'warning') ? 'warning' : 'info'}`;
 		count.title = list.map((f) => f.message).join('\n');
+	}
+
+	/**
+	 * The padding and the gap that the layout gives, against the ones that the grid has. A probe in
+	 * the grid gets the values of the layout from the custom properties, with inline `!important`
+	 * styles that page CSS cannot change. It has the same container as the grid, so container
+	 * units agree. The probe is gone before the browser paints.
+	 */
+	function pageOverrides(grid: HTMLElement): { property: string; layout: string; page: string }[] {
+		const probe = document.createElement('div');
+		probe.style.cssText = [
+			'position: absolute !important',
+			'visibility: hidden !important',
+			'display: grid !important',
+			'box-sizing: border-box !important',
+			'padding: var(--grid-padding) !important',
+			'gap: var(--grid-gap) !important'
+		].join(';');
+		grid.append(probe);
+		const want = getComputedStyle(probe);
+		const have = getComputedStyle(grid);
+		const out: { property: string; layout: string; page: string }[] = [];
+		const sides = ['Top', 'Right', 'Bottom', 'Left'] as const;
+		const read = (s: CSSStyleDeclaration, keys: string[]) =>
+			keys.map((k) => s.getPropertyValue(k)).join(' ');
+		const padding = sides.map((s) => `padding-${s.toLowerCase()}`);
+		const gap = ['row-gap', 'column-gap'];
+		for (const [property, keys] of [
+			['padding', padding],
+			['gap', gap]
+		] as const)
+			if (read(want, keys) !== read(have, keys))
+				out.push({ property, layout: read(want, keys), page: read(have, keys) });
+		probe.remove();
+		// The probe is not a change of the page, so the observer must not draw again for it.
+		mutations.takeRecords();
+		return out;
 	}
 
 	// Observers keep the overlay on the layout while the page moves or changes.

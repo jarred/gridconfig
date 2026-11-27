@@ -70,11 +70,13 @@ type Options = {
 	warnings?: string[];
 	/** More CSS for the page, for example a nested layout. */
 	css?: string;
+	/** A layout in place of SOURCE. Its name must be `card`. */
+	source?: string;
 };
 
 /** A page with the layout in a 150 x 150 box at (140, 100), and the inspector installed. */
 async function setup(options: Options = {}): Promise<Page> {
-	const compiled = compileLayout(SOURCE, { debug: options.debug ?? true });
+	const compiled = compileLayout(options.source ?? SOURCE, { debug: options.debug ?? true });
 	const children =
 		options.children ?? compiled.areas.map((a) => `<div data-grid-area="${a}">${a}</div>`).join('');
 	const page = await browser.newPage({ viewport: { width: 800, height: 600 } });
@@ -379,6 +381,37 @@ describe('the state does not outlive the page', () => {
 		await settle(page);
 		await settle(page);
 		assert.equal(await toggle.isHidden(), true);
+		await page.close();
+	});
+});
+
+describe('checks of the values', () => {
+	test('a custom property with no value is a warning, and one with a fallback is not', async () => {
+		const page = await setup({
+			source: 'name: card\nareas: A\ngap: var(--nope)\npadding: var(--also-nope, 4px)'
+		});
+		const found = (await texts(page, '.finding')).join('\n');
+		assert.match(found, /--nope has no value here/);
+		assert.doesNotMatch(found, /--also-nope/);
+		await page.close();
+	});
+
+	test('page CSS outside a layer that changes the padding is reported', async () => {
+		const page = await setup({
+			source: 'name: card\nareas: A\npadding: 10',
+			css: '#box [data-grid-layout] { padding: 0; }'
+		});
+		const found = (await texts(page, '.finding')).join('\n');
+		assert.match(
+			found,
+			/sets the padding of this grid to 0px 0px 0px 0px, in place of 10px 10px 10px 10px/
+		);
+		await page.close();
+	});
+
+	test('with no page CSS that wins, there is no report', async () => {
+		const page = await setup({ source: 'name: card\nareas: A\npadding: 10\ngap: 4' });
+		assert.doesNotMatch((await texts(page, '.finding')).join('\n'), /page CSS|no value/);
 		await page.close();
 	});
 });

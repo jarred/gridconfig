@@ -27,6 +27,15 @@ export const GAP_PROPERTY = '--grid-gap';
 export const PADDING_PROPERTY = '--grid-padding';
 
 /**
+ * The size of the host, on each grid element, as registered lengths. A registered length is in
+ * px when it inherits, so each element in the grid can use the size of the host. The height is the
+ * height of the nearest container that has one: the host with `container: size`, or else the
+ * nearest outer `size` container.
+ */
+export const HOST_WIDTH_PROPERTY = '--grid-host-w';
+export const HOST_HEIGHT_PROPERTY = '--grid-host-h';
+
+/**
  * The key of the project options: `globalThis[Symbol.for(PROJECT_OPTIONS)]`. A build plugin sets
  * them, so that a layout that compiles when the code runs gets the options of the plugin.
  */

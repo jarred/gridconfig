@@ -7,6 +7,8 @@ The inspector (`gridconfig/devtools`) is an overlay for the browser. It works in
 - The gap and the padding.
 - The active step, and the areas that the step hides.
 - The variant that applies, and its steps. Refer to [Variants](./variants.md).
+- Custom properties that the layout uses with no fallback and that have no value, for example a misspelled `var(--inset-l)`. The browser ignores a declaration that uses one, with no error.
+- Page CSS outside a cascade layer that changes the padding or the gap of the layout, for example a reset. The inspector compares the values of the layout with the values that the grid has.
 - Problems in the markup: a child with no `data-grid-area`, an area name that the layout does not have, a variant name that the layout does not have, and a host with no height.
 
 The guides show only when the pointer is on the layout or its labels. Move the pointer away to see the design without them. The tag stays, and it shows the name, the active step and the number of problems. On a touch screen, the guides stay.

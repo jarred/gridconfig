@@ -163,7 +163,7 @@ test('a layout file imports its CSS and the base, and does not carry the CSS', a
 	const css = (await p.load('\0virtual:gridconfig/layout.card.css')) as unknown as string;
 	assert.match(css, /container: card \/ inline-size/);
 	const base = (await p.load('\0virtual:gridconfig/base.gridconfig.css')) as unknown as string;
-	assert.match(base, /^@layer gridconfig \{/);
+	assert.match(base, /\n@layer gridconfig \{/);
 });
 
 test('the base module follows the layer option', async () => {

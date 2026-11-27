@@ -90,6 +90,8 @@ export type DebugStep = {
 	padding?: string;
 	areas?: string[][];
 	flow?: Record<string, FlowEntry>;
+	/** The raw declarations of the step. */
+	css?: string;
 	/** For a step of a variant: the name of the variant. It changes the steps of the default layout. */
 	variant?: string;
 };

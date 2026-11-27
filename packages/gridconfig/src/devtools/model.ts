@@ -206,6 +206,29 @@ export function selectVariant(
 	};
 }
 
+/** The custom properties that the layout sets itself, or that GridConfig sets. They always have a value. */
+const OWN = /^--grid-/;
+
+/**
+ * The custom properties that the values of the layout use with no fallback, each with the first
+ * step that uses it. `var(--a, 8px)` has a fallback, so it is not here. A property that a step sets
+ * in its `css` is not here either.
+ */
+export function usedVariables(info: DebugInfo): Map<string, string> {
+	const set = new Set<string>();
+	for (const s of info.steps)
+		for (const m of (s.css ?? '').matchAll(/(--[\w-]+)\s*:/g)) set.add(m[1]);
+	const out = new Map<string, string>();
+	for (const s of info.steps) {
+		const where = s.variant ? `.${s.variant} in ${stepLabel(s)}` : stepLabel(s);
+		const values = [s.cols, s.rows, s.gap, s.padding, s.css];
+		for (const value of values)
+			for (const m of (value ?? '').matchAll(/var\(\s*(--[\w-]+)\s*\)/g))
+				if (!OWN.test(m[1]) && !set.has(m[1]) && !out.has(m[1])) out.set(m[1], where);
+	}
+	return out;
+}
+
 export type Finding = { level: 'error' | 'warning' | 'info'; message: string };
 
 export type DomFacts = {
@@ -223,6 +246,10 @@ export type DomFacts = {
 	unknownVariant?: string | null;
 	/** The names of the variants of the layout, when known. */
 	variants?: string[];
+	/** Custom properties that the layout uses and that have no value, each with a step that uses it. */
+	missing?: { name: string; where: string }[];
+	/** A property of the grid element where the page CSS wins over the layout. */
+	overridden?: { property: string; layout: string; page: string }[];
 };
 
 /** Problems with the way the page uses the layout. */
@@ -266,6 +293,16 @@ export function diagnose(f: DomFacts): Finding[] {
 		out.push({
 			level: 'warning',
 			message: `The layout has no variant "${f.unknownVariant}", so the default layout applies.${f.variants?.length ? ` Its variants: ${f.variants.join(', ')}.` : ' It has no variants.'}`
+		});
+	for (const { name, where } of f.missing ?? [])
+		out.push({
+			level: 'warning',
+			message: `${name} has no value here, so the browser ignores the declarations that use it (first in ${where}). Check the name, or give it a fallback: var(${name}, 0px).`
+		});
+	for (const { property, layout, page } of f.overridden ?? [])
+		out.push({
+			level: 'info',
+			message: `The page CSS sets the ${property} of this grid to ${page}, in place of ${layout} from the layout. A rule outside a cascade layer wins over the layer of the layout. If that is a reset, put it in a layer before the layout.`
 		});
 	for (const w of f.warnings) out.push({ level: 'warning', message: w });
 	return out;

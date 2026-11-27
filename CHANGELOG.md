@@ -2,6 +2,14 @@
 
 From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) are deprecated, and we do not publish them again. They re-export `gridconfig` with the range `^1.1.0`, so they get each 1.x release of it. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
 
+## 1.3.0 (2026-11-28)
+
+- Each grid element has `--grid-host-w` and `--grid-host-h`: the size of the host, as registered lengths. They compute to px, so each element in the grid can use them, also in a nested layout that only measures its own width. Refer to [The size of the host](./docs/styling.md#the-size-of-the-host).
+- The base CSS starts with two `@property` rules, outside the cascade layer.
+- The inspector warns about a custom property that the layout uses with no fallback and that has no value.
+- The inspector reports page CSS outside a cascade layer that changes the padding or the gap of a layout.
+- The debug data has the `css` of each step.
+
 ## 1.2.0 (2026-11-26)
 
 **Variants inherit** ([spec](./spec/format.md#variants), [guide](./docs/variants.md))

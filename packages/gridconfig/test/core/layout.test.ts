@@ -286,9 +286,21 @@ test('layer accepts a custom name and rejects an invalid one', () => {
 
 test('baseCssFor uses the same layer', async () => {
 	const { baseCssFor, baseCss } = await import('../../src/core/index.ts');
-	assert.match(baseCssFor('components'), /^@layer components \{/);
+	assert.match(baseCssFor('components'), /\n@layer components \{/);
 	assert.equal(baseCss, baseCssFor());
 	assert.doesNotMatch(baseCssFor(null as never), /@layer/);
+});
+
+test('the base registers the host size, outside the layer, and sets it on each grid', async () => {
+	const { baseCssFor } = await import('../../src/core/index.ts');
+	const css = baseCssFor('components');
+	for (const p of ['--grid-host-w', '--grid-host-h'])
+		assert.ok(
+			css.startsWith('@property') &&
+				css.includes(`@property ${p} { syntax: '<length>'; inherits: true; initial-value: 0px; }`)
+		);
+	assert.match(css, /--grid-host-w: 100cqw;\s+--grid-host-h: 100cqh;/);
+	assert.ok(css.indexOf('@property') < css.indexOf('@layer'));
 });
 
 const DEBUG_SRC = `

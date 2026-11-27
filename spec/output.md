@@ -32,9 +32,19 @@ The shared base and the per-layout CSS must use the same layer. Use `baseCssFor(
 
 The order of layers comes from the first time that the page uses each name. A page can declare the order, for example `@layer base, gridconfig, utilities;`. Tailwind users must set `layer: 'components'`. Refer to the [Tailwind note](./tailwind-plugin.md).
 
-**Shared base (one time for each page).** The rules use `:where()`. Thus they have zero specificity, and each per-layout rule wins over them in any source order.
+**Shared base (one time for each page).** The rules use `:where()`. Thus they have zero specificity, and each per-layout rule wins over them in any source order. Two `@property` rules come first, outside the layer. Refer to [Host size](#host-size).
 
 ```css
+@property --grid-host-w {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
+@property --grid-host-h {
+	syntax: '<length>';
+	inherits: true;
+	initial-value: 0px;
+}
 @layer gridconfig {
 	:where([data-grid-host]) {
 		width: 100%;
@@ -47,9 +57,19 @@ The order of layers comes from the first time that the page uses each name. A pa
 		height: 100%;
 		gap: var(--grid-gap);
 		padding: var(--grid-padding);
+		--grid-host-w: 100cqw;
+		--grid-host-h: 100cqh;
 	}
 }
 ```
+
+### Host size
+
+From 1.3, each grid element has `--grid-host-w` and `--grid-host-h`. They are registered as `<length>`. Thus they compute to px on the grid element, and each element in the grid inherits the px value, not `100cqw` again.
+
+- `--grid-host-w` is the width of the host.
+- `--grid-host-h` is the height of the nearest container that has a height. With `container: size`, that is the host. With `inline-size`, the host has no height of its own, so it is the nearest outer `size` container. If there is none, the browser uses the small viewport height.
+- A nested layout sets its own values for its subtree. To keep the size of an outer layout, copy it to a property of your own in the outer layout, for example `css: '--screen-h: var(--grid-host-h)'`. Register that property as `<length>` too.
 
 **Per layout.** The output for one layout has these parts:
 

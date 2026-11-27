@@ -1,6 +1,6 @@
 # GridConfig spec
 
-**Status: 1.2.** The format and the output are stable. [Stability](#stability) says what 1.x keeps. The compiler in `packages/gridconfig/src/core` is the implementation of this spec. The tests are in `packages/gridconfig/test`, and the browser fixtures in [`fixtures`](./fixtures). The [roadmap](../ROADMAP.md) lists the parts that we did not build yet.
+**Status: 1.3.** The format and the output are stable. [Stability](#stability) says what 1.x keeps. The compiler in `packages/gridconfig/src/core` is the implementation of this spec. The tests are in `packages/gridconfig/test`, and the browser fixtures in [`fixtures`](./fixtures). The [roadmap](../ROADMAP.md) lists the parts that we did not build yet.
 
 A layout is a description of a CSS grid. The grid changes shape when the size of its container changes. The compiler makes static CSS (container queries) and a small DOM contract from the layout. The DOM contract does not depend on a framework.
 
@@ -42,7 +42,7 @@ GridConfig follows semantic versioning from 1.0. In each 1.x release:
 
 - **A layout that compiles will compile in each later 1.x release, with the same behavior.** At each container size, the same areas show in the same cells. They have the same tracks, gap, padding and flow, and the same step is active. A new error for a layout that compiled before is a breaking change. Thus it must wait for 2.0.
 - **The DOM contract stays.** The attributes `data-grid-host`, `data-grid-layout`, `data-grid-area` and (from 1.1) `data-grid-variant`, and the rule that children of the grid are direct children. Refer to [DOM contract](./output.md#dom-contract).
-- **The CSS contract stays.** The custom properties `--grid-gap`, `--grid-padding`, `--grid-step` and (from 1.1) `--grid-variant`, the default layer name `gridconfig`, the base rules from `baseCssFor`, and the layout `name` as the container name. A page can write `@container card (…)` and `@container style(--grid-step: wide)`. Both will continue to work.
+- **The CSS contract stays.** The custom properties `--grid-gap`, `--grid-padding`, `--grid-step`, (from 1.1) `--grid-variant`, and (from 1.3) `--grid-host-w` and `--grid-host-h`, the default layer name `gridconfig`, the base rules from `baseCssFor`, and the layout `name` as the container name. A page can write `@container card (…)` and `@container style(--grid-step: wide)`. Both will continue to work.
 - **The core API stays.** The functions and options in [Core API](./output.md#core-api), and the error shape `{ message, path, range? }`.
 
 A minor release can add settings, query terms, options, API and warnings. These do not change a layout that does not use them.

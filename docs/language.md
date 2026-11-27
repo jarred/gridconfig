@@ -113,6 +113,7 @@ Refer to [Variants](./variants.md).
 | `@container style(--grid-step: wide)`       | style content for the active step      |
 | `@container style(--grid-variant: compact)` | style content for a variant            |
 | `var(--grid-gap)`, `var(--grid-padding)`    | the gap and padding of the layout      |
+| `var(--grid-host-w)`, `var(--grid-host-h)`  | the size of the host, in px            |
 | `cqw`, `cqh`, `cqmin`                       | sizes relative to the container        |
 | `@layer …, gridconfig, …;`                  | the place of the layout in your layers |
 

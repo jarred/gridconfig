@@ -40,7 +40,7 @@ areas: |
 
 At less than 500 px, the card is one column. From 500 px, the image is on the left. From 900 px, a third column shows `aside`. At the smaller sizes, `aside` is hidden, because their area maps do not have it.
 
-**Status:** 1.2. The format and the output are stable in each 1.x release. [Stability](spec/spec.md#stability) says what that covers.
+**Status:** 1.3. The format and the output are stable in each 1.x release. [Stability](spec/spec.md#stability) says what that covers.
 
 ```sh
 npm install gridconfig

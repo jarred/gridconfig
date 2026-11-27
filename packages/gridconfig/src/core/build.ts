@@ -290,6 +290,7 @@ const debugSteps = (body: Body): DebugStep[] =>
 			...(e.padding !== undefined && { padding: e.padding }),
 			...(e.areas && { areas: e.areas }),
 			...(s.flow && { flow: s.flow }),
+			...(s.css && { css: s.css }),
 			...(s.variant && { variant: s.variant })
 		};
 	});

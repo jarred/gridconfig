@@ -10,6 +10,7 @@ import {
 	parseTrackSizes,
 	resolve,
 	selectVariant,
+	usedVariables,
 	sizeForStep,
 	snap,
 	splitTop,
@@ -237,4 +238,20 @@ test('diagnose warns about a variant that the layout does not have', () => {
 	);
 	assert.match(message({ unknownVariant: 'big', variants: [] })!, /It has no variants\./);
 	assert.equal(message({ unknownVariant: null }), undefined);
+});
+
+test('usedVariables lists the custom properties with no fallback, and the step that uses each', () => {
+	const info = compileLayout(
+		'name: u\ncss: "--own: 4px"\nareas: A\ngap: var(--own)\npadding: var(--pad)\n300:\n  cols: var(--col)\n  css: "width: var(--w, 10px)"\n  .v:\n    gap: var(--vgap)',
+		{ debug: true }
+	).debug!;
+	assert.deepEqual(
+		[...usedVariables(info)],
+		[
+			['--pad', 'base'],
+			['--col', '300']
+		]
+	);
+	const v = selectVariant(info, 'v').info;
+	assert.deepEqual(usedVariables(v).get('--vgap'), '.v in 300');
 });

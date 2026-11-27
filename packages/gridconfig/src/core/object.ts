@@ -7,6 +7,8 @@ import type { CompileOptions } from './types.ts';
 
 export {
 	GAP_PROPERTY,
+	HOST_HEIGHT_PROPERTY,
+	HOST_WIDTH_PROPERTY,
 	PADDING_PROPERTY,
 	PROJECT_OPTIONS,
 	STEP_PROPERTY,
