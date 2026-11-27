@@ -1,0 +1,9 @@
+{
+	"description": "The variant changes the base. From 400, the step 400 wins, also with the variant.",
+	"cases": [
+		{ "size": [300, 100], "map": ["A B"] },
+		{ "size": [300, 100], "variant": "v", "map": ["B A"] },
+		{ "size": [500, 100], "map": ["A"] },
+		{ "size": [500, 100], "variant": "v", "map": ["A"] }
+	]
+}

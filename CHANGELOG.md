@@ -1,6 +1,22 @@
 # Changelog
 
-From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) are deprecated, and we do not publish them again. They re-export `gridconfig` with the range `^1.1.0`, so they get each 1.x release of it. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
+From 1.1, GridConfig is one package, `gridconfig`. The packages of 1.0 (`@gridconfig/core`, `vite`, `svelte`, `react` and `devtools`) are deprecated, and we do not publish them again. They re-export `gridconfig` with the range `^1.1.0`, so they get each 1.x release of it, and not 2.0. The project follows [semantic versioning](https://semver.org). [Stability](./spec/spec.md#stability) says what each 1.x release keeps.
+
+## 2.0.0 (2026-11-28)
+
+Three rules change. Each one can change the result of a layout from 1.x.
+
+- **A step that sets `areas` keeps the tracks when their count agrees.** In 1.x it always got equal tracks. Now it keeps the columns and rows that apply at its sizes when their count is the same as its map, and gets equal tracks when it is not. To keep equal tracks, set `cols: 1fr*N` (or `minmax(0, 1fr)*N`) in the step.
+- **A variant key ranks with its step.** In 1.2 and 1.3 a variant key won at every size. Now it comes directly after its step: it wins over that step, and a more specific step inside it wins over it, unless that step has the same variant key. The one-winner rule now covers variant keys and steps together, so a variant key that ties with a step is an error.
+- **The one-winner rule and the step order look at each part of an OR key.** One OR step can now have one part inside one step and another part inside a different step. Two steps that each have a part inside the other are an error.
+
+To change a layout from 1.x:
+
+- A step with `areas` and no `cols` that must keep equal columns: set the columns.
+- A variant key that must win over a more specific step: add the variant key to that step too.
+- A top-level variant key that must apply at every size: put it in the steps that set the same properties, or in the step for the sizes where it applies.
+- A step that holds only variant keys and ties with a step: change its key so that it is inside that step, for example `lg landscape` in place of `600x600 landscape`.
+- A variant key that was repeated in a more specific step only to win there: you can remove the copy.
 
 ## 1.3.0 (2026-11-28)
 

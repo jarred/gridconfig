@@ -53,7 +53,8 @@ test('the rules of the default layout apply to each variant, and a variant write
 	// The default layout has no :not(): its rules apply to the variants too.
 	assert.ok(css.includes('[data-grid-layout="panel"] {\n  --grid-gap: 3px;'));
 	// The rows of the default layout do not agree with the one row of the variant, so the variant
-	// gets equal rows. The columns agree, so they stay.
+	// gets equal rows. The columns agree, so they stay. At 250, the one row of `.collapsed` applies,
+	// and it agrees with the map of `.collapsed` in 250.
 	assert.ok(
 		css.includes(
 			`${COLLAPSED} {\n  grid-template-rows: repeat(1, auto);\n  grid-template-areas: 'A C';\n  --grid-variant: collapsed;\n}`
@@ -61,23 +62,26 @@ test('the rules of the default layout apply to each variant, and a variant write
 	);
 	assert.ok(
 		css.includes(
-			`@container panel (min-width: 250px) {\n  ${COLLAPSED} {\n    grid-template-rows: repeat(1, auto);\n    grid-template-areas: 'C A A';\n  }\n}`
+			`@container panel (min-width: 250px) {\n  ${COLLAPSED} {\n    grid-template-areas: 'C A A';\n  }\n}`
 		)
 	);
 });
 
-test('the variant rules come after the default rules, so they win', () => {
+test('the rules of a variant key come directly after the rules of its step', () => {
 	const { css } = compileLayout(PANEL, { layer: false });
-	const lastDefault = css.lastIndexOf(
+	const base = css.indexOf(`${COLLAPSED} {`);
+	const step250 = css.indexOf(
 		'@container panel (min-width: 250px) {\n  [data-grid-layout="panel"] {'
 	);
-	assert.ok(lastDefault > 0 && css.indexOf(COLLAPSED) > lastDefault);
+	const key250 = css.indexOf(`@container panel (min-width: 250px) {\n  ${COLLAPSED} {`);
+	assert.ok(base > 0 && base < step250 && step250 < key250);
 });
 
-test('a step of a variant does not set --grid-step', () => {
+test('a variant key does not set --grid-step', () => {
 	const { css } = compileLayout(PANEL, { layer: false });
-	const variantRules = css.slice(css.indexOf(COLLAPSED));
-	assert.doesNotMatch(variantRules.split('display: none')[0], /--grid-step/);
+	const blocks = css.split(/\n(?=\S)/).filter((b) => b.includes(':where([data-grid-variant'));
+	assert.ok(blocks.length >= 2);
+	for (const b of blocks) assert.doesNotMatch(b, /--grid-step/);
 });
 
 test('the default layout hides only without a variant, and each variant has its own hide rules', () => {
@@ -88,13 +92,13 @@ test('the default layout hides only without a variant, and each variant has its 
 		/:not\(:where\(\[data-grid-variant="collapsed"\]\)\) > \[data-grid-area="B"\]/
 	);
 	// With the variant, B is hidden at each size.
-	assert.match(
-		css,
-		/@container panel \(not \(min-width: 250px\)\) \{\n {2}\[data-grid-layout="panel"\]:where\(\[data-grid-variant="collapsed"\]\) > \[data-grid-area="B"\]/
+	assert.ok(
+		css.includes(
+			`@container panel (not (min-width: 250px)) {\n  ${COLLAPSED} > [data-grid-area="B"]`
+		)
 	);
-	assert.match(
-		css,
-		/@container panel \(min-width: 250px\) \{\n {2}\[data-grid-layout="panel"\]:where\(\[data-grid-variant="collapsed"\]\) > \[data-grid-area="B"\]/
+	assert.ok(
+		css.includes(`@container panel (min-width: 250px) {\n  ${COLLAPSED} > [data-grid-area="B"]`)
 	);
 });
 
@@ -110,7 +114,11 @@ test('a variant hides an area that only the variant shows, without the variant',
 test('an area map in a variant keeps the tracks that agree with it, and infers the others', () => {
 	const { css } = compileLayout(PANEL, { layer: false });
 	assert.equal(css.split('24px 1fr 24px').length, 2);
-	assert.doesNotMatch(css.slice(css.indexOf(COLLAPSED)), /grid-template-columns/);
+	const variantBlocks = css
+		.split(/\n(?=\S)/)
+		.filter((b) => b.includes(':where([data-grid-variant'))
+		.join('\n');
+	assert.doesNotMatch(variantBlocks, /grid-template-columns/);
 	// Three areas and two inherited columns: the variant gets three equal columns.
 	const wide = compileLayout('name: w\ncols: 1fr 24\nareas: A C\n.v:\n  areas: A B C', {
 		layer: false
@@ -127,17 +135,47 @@ test('an area map in a variant keeps the tracks that agree with it, and infers t
 	);
 });
 
-test('the steps of a variant obey the one-winner rule among themselves', () => {
+test('a variant key ranks with its step: a more specific step of the default layout wins', () => {
+	const { css } = compileLayout('name: r\nareas: A\n.v:\n  gap: 8\n300:\n  gap: 4\n', {
+		layer: false
+	});
+	// `.v` at the top level ranks with the base step, so `300` wins from 300 px.
+	const v = css.indexOf('[data-grid-layout="r"]:where([data-grid-variant="v"]) {');
+	const step = css.indexOf('@container r (min-width: 300px) {\n  [data-grid-layout="r"] {');
+	assert.ok(v > 0 && v < step);
+	// The same variant key in `300` wins there.
+	const both = compileLayout(
+		'name: r\nareas: A\n.v:\n  gap: 8\n300:\n  gap: 4\n  .v:\n    gap: 8',
+		{
+			layer: false
+		}
+	).css;
+	assert.ok(
+		both.indexOf('@container r (min-width: 300px) {\n  [data-grid-layout="r"]:where') >
+			both.indexOf('@container r (min-width: 300px) {\n  [data-grid-layout="r"] {')
+	);
+});
+
+test('the one-winner rule covers variant keys and the steps of the default layout', () => {
 	fails(
-		'container: size\nareas: A\nx400:\n  gap: 1\n  .v:\n    gap: 4\n600:\n  gap: 2\n  .v:\n    gap: 8\n600x400:\n  gap: 3',
+		'container: size\nareas: A\nx400:\n  .v:\n    gap: 4\n600:\n  .v:\n    gap: 8',
 		/^Variant "v": "\.v" in "x400" and "\.v" in "600" both set `gap`/,
 		['600', '.v', 'gap']
 	);
-	// A step of the variant and a step of the default layout do not conflict: the variant wins.
+	fails(
+		'container: size\nareas: A\nx400:\n  gap: 1\n600:\n  .v:\n    gap: 8',
+		/^Variant "v": "x400" and "\.v" in "600" both set `gap`/,
+		['600', '.v', 'gap']
+	);
+	// A more specific step of the default layout settles a tie between two variant keys.
 	assert.deepEqual(
-		compileLayout('container: size\nareas: A\nx400:\n  gap: 1\n600:\n  .v:\n    gap: 8').warnings,
+		compileLayout(
+			'container: size\nareas: A\nx400:\n  .v:\n    gap: 4\n600:\n  .v:\n    gap: 8\n600x400:\n  gap: 3'
+		).warnings,
 		[]
 	);
+	// A variant key inside a step of the default layout does not tie with it.
+	assert.deepEqual(compileLayout('areas: A\n300:\n  gap: 1\n600:\n  .v:\n    gap: 8').warnings, []);
 });
 
 test('a step with only variant keys is not a step of the default layout', () => {
@@ -206,12 +244,12 @@ test('the debug data of a variant has the default steps, then the variant steps'
 		steps.map((s) => [s.key, s.variant ?? null]),
 		[
 			[null, null],
-			['250', null],
 			[null, 'collapsed'],
+			['250', null],
 			['250', 'collapsed']
 		]
 	);
-	assert.equal(steps[2].cols, undefined);
+	assert.equal(steps[1].cols, undefined);
 });
 
 test('the object form takes variant keys', () => {

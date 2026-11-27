@@ -83,7 +83,18 @@ areas: |
 
 The number of tracks must match the area map. The compiler examines this, also across steps.
 
-A step that sets `areas` and not `cols` gets equal columns for its new map. A map of a different size does not keep the columns of a smaller step. A step that sets only `cols` keeps the map that is active.
+A step that sets `areas` and not `cols` keeps the columns that apply at its sizes when their count is the same as its map. When the count is different, it gets equal columns for its new map. The same is true for the rows. A step that sets only `cols` keeps the map that is active.
+
+```yaml
+cols: 120 1fr
+areas: image text
+
+600:
+  areas: text image # two columns: it keeps 120 1fr
+
+900:
+  areas: image text aside # three columns: it gets three equal columns
+```
 
 ## Gap and padding
 

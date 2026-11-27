@@ -1,0 +1,7 @@
+# A variant key ranks with its step. At the top level it ranks with the base step, so a more
+# specific step of the default layout still wins.
+areas: A B
+.v:
+  areas: B A
+400:
+  areas: A

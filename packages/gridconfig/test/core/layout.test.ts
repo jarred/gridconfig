@@ -70,10 +70,10 @@ areas: A
 	assert.deepEqual(warnings, []);
 	assert.match(css, /\[data-grid-host="hero"\] \{ container: hero \/ size; \}/);
 	assert.match(css, /\[data-grid-layout="hero"\] \{\n {2}--grid-gap: 0;\n {2}--grid-padding: 0;/);
-	// 200x200 omits `cols`, so it is inferred and emitted again
+	// 200x200 omits `cols`. The columns of 100x100 have the same count, so it keeps them.
 	assert.match(
 		css,
-		/@container hero \(min-width: 200px\) and \(min-height: 200px\) \{\n {2}\[data-grid-layout="hero"\] \{\n {4}--grid-gap: var\(--space-2\);\n {4}grid-template-columns: repeat\(2, minmax\(0, 1fr\)\);\n {4}grid-template-rows: 1fr 40px;\n {4}grid-template-areas: 'A A' '\. B';/
+		/@container hero \(min-width: 200px\) and \(min-height: 200px\) \{\n {2}\[data-grid-layout="hero"\] \{\n {4}--grid-gap: var\(--space-2\);\n {4}grid-template-rows: 1fr 40px;\n {4}grid-template-areas: 'A A' '\. B';/
 	);
 	assert.match(
 		css,

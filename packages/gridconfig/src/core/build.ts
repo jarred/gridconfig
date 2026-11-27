@@ -18,7 +18,7 @@ import type {
 	Step,
 	Warning
 } from './types.ts';
-import { analyseCascade, sizeText, stepLabel } from './cascade.ts';
+import { analyseCascade, orderSteps, sizeText, stepInside, stepLabel } from './cascade.ts';
 import { conditionCss, conditionInParens, conditionKey, intersect, limitBefore } from './query.ts';
 import { splitTerms } from './values.ts';
 
@@ -113,7 +113,7 @@ function validate(
 	emit: Emitted[],
 	path: (i: number, key: string) => Path,
 	warnings: Warning[],
-	from = 0
+	inVariantBody = false
 ) {
 	const props = steps.map((s, i) => writes(s, emit[i], (key) => path(i, key)));
 	const report = analyseCascade(
@@ -122,9 +122,8 @@ function validate(
 	);
 
 	for (const c of report.conflicts) {
-		// For a variant, the steps from `from` are the variant. They always win over the default
-		// layout, which has its own checks. Only two steps of the variant can conflict.
-		if (c.a < from || c.b < from) continue;
+		// In a variant, two steps of the default layout have their own checks already.
+		if (inVariantBody && !steps[c.a].variant && !steps[c.b].variant) continue;
 		const [a, b] = [steps[c.a], steps[c.b]];
 		const overlap = intersect(a.when!, b.when!);
 		const fix = overlap ? ` ("${conditionKey(overlap)}")` : '';
@@ -159,7 +158,7 @@ function validate(
 		});
 	}
 
-	for (const i of from ? [] : report.dead)
+	for (const i of inVariantBody ? [] : report.dead)
 		warnings.push({
 			message: `${stepLabel(steps[i])} has no effect: at each size where it matches, other steps set everything that it sets`,
 			path: [steps[i].key!]
@@ -167,13 +166,12 @@ function validate(
 }
 
 /**
- * The default layout, or one variant. A variant has the steps of the default layout, then its
- * own steps from `from`, which win: they set only what changes.
+ * The default layout, or one variant. A variant has the steps of the default layout with the
+ * variant keys in the cascade: each variant key comes directly after the step that it is in.
  */
 type Body = {
 	variant?: string;
 	steps: Step[];
-	from: number;
 	sel: string;
 	emit: Emitted[];
 	/** The area names that the area maps of this body use. */
@@ -194,66 +192,67 @@ function analyse(
 	steps: Step[],
 	sel: string,
 	variant: string | undefined,
-	from: number
+	main?: Body
 ): Body {
 	const path = (i: number, key: string): Path => pathOf(steps[i], key);
+	const own = (i: number) => variant === undefined || !!steps[i].variant;
 
-	// A step of a variant writes only what it sets. Thus an area map in a variant keeps the tracks
-	// that apply at its sizes. When their count does not agree with the map, the step gets equal
-	// tracks on that axis, as a step of the default layout does. One inferred axis can make a later
-	// step of the variant disagree, so this repeats until nothing changes.
+	// A step writes only what it sets. A step that sets `areas` and not the tracks of an axis keeps
+	// the tracks that apply at its sizes, when their count agrees with its area map. When it does
+	// not agree, the step gets equal tracks on that axis. The base step has no tracks to keep, so it
+	// always gets them. One inferred axis can make a later step disagree, so this repeats until
+	// nothing changes.
 	const inferred = new Map<number, Set<Axis>>();
+	const tracksOf = (s: Step, i: number, axis: Axis) =>
+		s[axis] ??
+		(s.areas && (i === 0 || inferred.get(i)?.has(axis))
+			? infer(s.areas, axis, layout.container)
+			: undefined);
+	// In a variant, the steps of the default layout write what they write with no variant: their
+	// CSS is the same rules.
 	const emitOf = (s: Step, i: number): Emitted =>
-		s.variant
-			? {
-					areas: s.areas,
-					cols:
-						s.cols ??
-						(inferred.get(i)?.has('cols') ? infer(s.areas!, 'cols', layout.container) : undefined),
-					rows:
-						s.rows ??
-						(inferred.get(i)?.has('rows') ? infer(s.areas!, 'rows', layout.container) : undefined),
-					gap: s.gap,
-					padding: s.padding
-				}
-			: {
-					areas: s.areas,
-					cols: s.cols ?? (s.areas ? infer(s.areas, 'cols', layout.container) : undefined),
-					rows: s.rows ?? (s.areas ? infer(s.areas, 'rows', layout.container) : undefined),
-					// The base resets both so a nested layout never picks up its parent's values.
-					gap: s.gap ?? (i === 0 ? '0' : undefined),
-					padding: s.padding ?? (i === 0 ? '0' : undefined)
-				};
+		main && !s.variant ? main.emit[main.steps.indexOf(s)] : emitDefault(s, i);
+	const emitDefault = (s: Step, i: number): Emitted => ({
+		areas: s.areas,
+		cols: tracksOf(s, i, 'cols'),
+		rows: tracksOf(s, i, 'rows'),
+		// The base resets both so a nested layout never picks up its parent's values.
+		gap: s.gap ?? (i === 0 ? '0' : undefined),
+		padding: s.padding ?? (i === 0 ? '0' : undefined)
+	});
 	let emit = steps.map(emitOf);
-	for (let round = 0; from && round < steps.length; round++) {
+	// One step at a time, the earliest first: its tracks can be the ones that a later step keeps.
+	for (let round = 0; round < 2 * steps.length; round++) {
 		const props = steps.map((s, i) => new Set(writes(s, emit[i], (key) => path(i, key)).keys()));
-		let changed = false;
+		let next: [number, Axis] | undefined;
 		for (const w of analyseCascade(steps, props).winners) {
 			const m = w.get('areas');
-			if (m === undefined || m < from) continue;
+			if (m === undefined) continue;
 			for (const axis of ['cols', 'rows'] as const) {
 				const t = w.get(axis);
-				if (t === undefined || t === m || steps[m][axis] !== undefined) continue;
+				// A later step that sets only tracks wins them: inferring here would not help. The
+				// track check gives the error.
+				if (t === undefined || t >= m || !own(m) || steps[m][axis] !== undefined) continue;
+				if (inferred.get(m)?.has(axis)) continue;
 				const count = countTracks(emit[t][axis]!);
 				const map = steps[m].areas!;
 				if (count === null || count === (axis === 'cols' ? map[0].length : map.length)) continue;
-				if (inferred.get(m)?.has(axis)) continue;
-				inferred.set(m, new Set([...(inferred.get(m) ?? []), axis]));
-				changed = true;
+				if (!next || m < next[0]) next = [m, axis];
 			}
 		}
-		if (!changed) break;
+		if (!next) break;
+		inferred.set(next[0], new Set([...(inferred.get(next[0]) ?? []), next[1]]));
 		emit = steps.map(emitOf);
 	}
 
 	const warnings: Warning[] = [];
-	validate(steps, emit, path, warnings, from);
+	validate(steps, emit, path, warnings, variant !== undefined);
 
 	const names = new Set(emit.flatMap((e) => e.areas?.flat() ?? []));
 	names.delete('.');
 
 	steps.forEach((step, i) => {
-		if (i < from) return;
+		if (!own(i)) return;
 		for (const area of Object.keys(step.flow ?? {}))
 			if (!names.has(area))
 				throw new LayoutError(`flow names "${area}", but no area map has an area with that name`, [
@@ -264,7 +263,7 @@ function analyse(
 
 	if (layout.container === 'inline-size')
 		steps.forEach((step, i) => {
-			if (i < from) return;
+			if (!own(i)) return;
 			for (const key of ['cols', 'rows', 'gap', 'padding', 'css'] as const) {
 				const value = step[key];
 				if (value && /\d(?:cqh|cqb|cqmin|cqmax)\b/.test(value))
@@ -275,7 +274,7 @@ function analyse(
 			}
 		});
 
-	return { variant, steps, from, sel, emit, names, warnings };
+	return { variant, steps, sel, emit, names, warnings };
 }
 
 const debugSteps = (body: Body): DebugStep[] =>
@@ -295,26 +294,78 @@ const debugSteps = (body: Body): DebugStep[] =>
 		};
 	});
 
+/**
+ * A place in the cascade: a step of the default layout, or the sizes of a step that holds only
+ * variant keys. The variant keys of a place come directly after it.
+ */
+type Place = { key: string | undefined; when: Step['when']; step?: Step };
+
+/**
+ * The places in cascade order: the steps of the default layout in their order, and each step
+ * that holds only variant keys directly after the last step that contains it.
+ */
+function placesOf(layout: Layout): Place[] {
+	const places: Place[] = layout.steps.map((step) => ({ key: step.key, when: step.when, step }));
+	const known = new Set(layout.steps.map((s) => s.key));
+	const extra = new Map<string, Place>();
+	for (const v of layout.variants ?? [])
+		for (const s of v.steps)
+			if (s.when && !known.has(s.key) && !extra.has(s.key!))
+				extra.set(s.key!, { key: s.key, when: s.when });
+	// Outer places first, so that an inner one finds them.
+	const sorted = orderSteps([{}, ...[...extra.values()].map((p) => ({ key: p.key, when: p.when }))])
+		.slice(1)
+		.map((s) => extra.get(s.key!)!);
+	// Each one goes after the last place that contains it, then after the places that come
+	// earlier by the usual order (smallest width, then height) and that are not inside it. Thus the
+	// order of the steps of the default layout does not change.
+	const low = (when: Step['when'], dim: 'w' | 'h') =>
+		when ? Math.min(...when.map((c) => c[dim]?.min ?? 0)) : -1;
+	const rank = (when: Step['when']) => [low(when, 'w'), low(when, 'h')];
+	const sooner = (a: Step['when'], b: Step['when']) => {
+		const [x, y] = [rank(a), rank(b)];
+		return x[0] - y[0] || x[1] - y[1];
+	};
+	for (const place of sorted) {
+		let at = 0;
+		places.forEach((other, i) => {
+			if (other.when === undefined || stepInside(place.when, other.when)) at = i;
+		});
+		at++;
+		while (
+			at < places.length &&
+			!stepInside(places[at].when, place.when) &&
+			sooner(places[at].when, place.when) <= 0
+		)
+			at++;
+		places.splice(at, 0, place);
+	}
+	return places;
+}
+
 function build(layout: Layout, options: CompileOptions): CompiledLayout {
 	const { name } = layout;
 	const layer = resolveLayer(options.layer);
 	const grid = `[${attributes.layout}="${name}"]`;
 	const variants = layout.variants ?? [];
 	const variantAttr = (v: string) => `[${attributes.variant}="${v}"]`;
+	const places = placesOf(layout);
+	const keysAt = (v: (typeof variants)[number], place: Place) =>
+		v.steps.filter((s) => (place.when === undefined ? !s.when : s.when && s.key === place.key));
 
-	// The rules of the default layout apply to each variant. A variant comes after them with the
-	// same specificity (`:where()` adds none), so its steps win. The hide rules are different:
-	// `display: none !important` cannot be undone, so each variant has its own, and the default
-	// layout's hide rules apply only with no variant.
-	const main = analyse(layout, layout.steps, grid, undefined, 0);
+	// The rules of a variant key come directly after the rules of its step. They have the same
+	// specificity (`:where()` adds none), so the order decides, as for two steps. The hide rules
+	// are different: `display: none !important` cannot be undone, so each variant has its own, and
+	// the hide rules of the default layout apply only with no variant.
+	const main = analyse(layout, layout.steps, grid, undefined);
 	const others = variants.map((v) =>
 		inVariant(v.name, () =>
 			analyse(
 				layout,
-				[...layout.steps, ...v.steps],
+				places.flatMap((place) => [...(place.step ? [place.step] : []), ...keysAt(v, place)]),
 				`${grid}:where(${variantAttr(v.name)})`,
 				v.name,
-				layout.steps.length
+				main
 			)
 		)
 	);
@@ -336,45 +387,52 @@ function build(layout: Layout, options: CompileOptions): CompiledLayout {
 
 	// A step that sets an entry writes all of its properties: more than one step can match at the
 	// same time, so an entry must win in full or not at all.
-	const flowRules = (body: Body, step: Step, indent = '') =>
+	const flowRules = (sel: string, step: Step, indent = '') =>
 		Object.entries(step.flow ?? {}).map(([area, entry]) =>
-			block(`${body.sel} > [${attributes.area}="${area}"]`, flowDeclarations(entry), indent)
+			block(`${sel} > [${attributes.area}="${area}"]`, flowDeclarations(entry), indent)
 		);
-	const ownSteps = (body: Body) => body.steps.slice(body.from);
-	const baseBlock = (body: Body) => {
-		const i = body.steps.findIndex((s, j) => j >= body.from && !s.when);
-		const d = i < 0 ? [] : declarations(body.emit[i], body.steps[i]);
-		// Each layout sets it, so a nested layout never gets the variant of its parent.
-		d.push(`${VARIANT_PROPERTY}: ${body.variant ?? 'default'};`);
-		return [block(body.sel, d), ...(i < 0 ? [] : flowRules(body, body.steps[i]))];
+	const emitted = (body: Body, step: Step): Emitted => body.emit[body.steps.indexOf(step)] ?? {};
+	/** The rules of a step: its block and its flow rules, in an `@container` for a query step. */
+	const rules = (body: Body, step: Step, extra: string[] = []) => {
+		const indent = step.when ? '  ' : '';
+		const d = [...declarations(emitted(body, step), step), ...extra];
+		const out = [
+			...(d.length ? [block(body.sel, d, indent)] : []),
+			...flowRules(body.sel, step, indent)
+		];
+		if (!step.when || !out.length) return out;
+		return [`@container ${name} ${conditionCss(step.when)} {\n${out.join('\n')}\n}`];
 	};
-	const stepBlocks = (body: Body) =>
-		ownSteps(body).flatMap((step, j) => {
-			if (!step.when) return [];
-			const e = body.emit[body.from + j];
-			const rules = [block(body.sel, declarations(e, step), '  '), ...flowRules(body, step, '  ')];
-			return [`@container ${name} ${conditionCss(step.when)} {\n${rules.join('\n')}\n}`];
-		});
 
 	const hostRule = (debug?: DebugInfo) => {
 		// JSON.stringify twice: the result is a JSON string, which is also a valid CSS string.
 		const data = debug ? ` ${DEBUG_PROPERTY}: ${JSON.stringify(JSON.stringify(debug))};` : '';
 		return `[${attributes.host}="${name}"] { container: ${name} / ${layout.container};${data} }`;
 	};
-	const [mainBase, ...mainFlow] = baseBlock(main);
-	const css: string[] = [
-		hostRule(),
-		mainBase,
-		...[...names].map((n) => `${grid} > [${attributes.area}="${n}"] { grid-area: ${n}; }`),
-		...mainFlow,
-		...stepBlocks(main),
-		...others.flatMap((body) => [...baseBlock(body), ...stepBlocks(body)])
-	];
+	const css: string[] = [hostRule()];
+	places.forEach((place, i) => {
+		if (place.step) {
+			// Each layout sets --grid-variant, so a nested layout never gets the variant of its parent.
+			const extra = i === 0 ? [`${VARIANT_PROPERTY}: default;`] : [];
+			const [first, ...rest] = rules(main, place.step, extra);
+			css.push(first);
+			if (i === 0)
+				css.push(
+					...[...names].map((n) => `${grid} > [${attributes.area}="${n}"] { grid-area: ${n}; }`)
+				);
+			css.push(...rest);
+		}
+		others.forEach((body, vi) => {
+			const keys = keysAt(variants[vi], place);
+			if (i === 0 && !keys.length) keys.push({ variant: body.variant });
+			for (const step of keys)
+				css.push(...rules(body, step, i === 0 ? [`${VARIANT_PROPERTY}: ${body.variant};`] : []));
+		});
+	});
 
 	// A step that sets `areas` hides every name its map lacks, for as long as it is the active
 	// map. A later `display: none` can't be undone, so the range is exclusive: this step matches
-	// and no later `areas` step does. In a variant, the steps of the variant come later than the
-	// steps of the default layout, because they win.
+	// and no later `areas` step does.
 	// These rules never go in a layer: `!important` reverses the order of layers, and an unlayered
 	// `!important` rule beats every normal rule, layered or not.
 	const hide: string[] = [];
@@ -392,7 +450,7 @@ function build(layout: Layout, options: CompileOptions): CompiledLayout {
 			const own = !step.when
 				? []
 				: [step.when.length === 1 ? conditionCss(step.when) : conditionInParens(step.when)];
-			const when = [...own, ...later.map(negated)];
+			const when = [...new Set([...own, ...later.map(negated)])];
 			const target =
 				absent.length === 1
 					? `[${attributes.area}="${absent[0]}"]`

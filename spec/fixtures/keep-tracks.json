@@ -1,0 +1,8 @@
+{
+	"description": "300 keeps the columns of the base. 500 has three areas, so it gets equal columns.",
+	"cases": [
+		{ "size": [200, 100], "map": ["A B"], "cols": [100, 100] },
+		{ "size": [400, 100], "map": ["B A"], "cols": [100, 300] },
+		{ "size": [600, 100], "map": ["A B C"], "cols": [200, 200, 200] }
+	]
+}

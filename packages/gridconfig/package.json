@@ -1,6 +1,6 @@
 {
 	"name": "gridconfig",
-	"version": "1.3.0",
+	"version": "2.0.0",
 	"description": "Layouts as small YAML files, compiled to CSS Grid and container queries. Includes the Vite plugin, the Svelte and React components and the inspector.",
 	"license": "MIT",
 	"repository": {

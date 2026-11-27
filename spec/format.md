@@ -130,10 +130,12 @@ The compiler option `breakpoints` gives names to all layouts. A tool can read th
 
 A step is a region of container sizes. Step A is **inside** step B when each size that matches A also matches B. For example, `600x400` is inside `600` and inside `x400`.
 
+A key with OR has a **part** for each alternative. A part of a step can be inside another step, also when the complete step is not. For example, with `..360 portrait, ..480 landscape`, the first part can be inside `..480 portrait` and the second part inside `landscape`.
+
 The compiler puts the steps in this order:
 
 1. The base step is first, because each step is inside it.
-2. A step comes after each step that it is inside. Thus the more specific step wins.
+2. A step comes after each step that it is inside, or that one of its parts is inside. Thus the more specific step wins.
 3. The compiler puts other steps in order of their smallest width, then their smallest height, then the order in the source.
 
 The order in the source has no effect on which step wins a property. Thus the YAML form and the object form give the same result. This is important for the object form, because JavaScript puts number keys (`600`) before other keys.
@@ -143,6 +145,7 @@ The compiler finds these errors:
 - Two keys that match the same sizes, for example `600` and `600..`.
 - A key that matches no size, for example `..600x700.. landscape`.
 - A key that matches each size, for example `0`. Put its settings at the top level.
+- Two steps that each have a part inside the other. Then neither can come first. Split one of them into two steps.
 
 ## Settings
 
@@ -191,7 +194,7 @@ The area map is a multi-line string. Each line is a row.
 - `NxSIZE` (for example `3x200px`) is an error. `x` is only for the query keys.
 - Spaces in `()`, `{}`, or `[]` do not split tokens. Thus `minmax(100px, 1fr)` is one track, and `[main-start content-start]` is one set of line names. Line names are not tracks, and the compiler does not count them.
 - A track list cannot have operators. Use `calc()` for one track.
-- A step can set `areas` and not set `cols` or `rows`. Then the compiler calculates the missing item from the area map, and writes it in the output of that step:
+- A step can set `areas` and not set `cols` or `rows`. From 2.0, the step keeps the tracks that apply at its sizes when their count agrees with its area map. When the count does not agree on an axis, the compiler calculates the tracks of that axis from the area map, and writes them in the output of the step. The base step has no tracks to keep, so it always gets calculated tracks. The calculated tracks are:
   - The columns are `repeat(N, minmax(0, 1fr))`: equal parts of the width.
   - With `container: size`, the rows are `repeat(N, minmax(0, 1fr))`. The container has a height, and the rows are equal parts of it.
   - With `container: inline-size`, the rows are `repeat(N, auto)`. The height comes from the content, and each row gets the height of its content. A `1fr` row in a grid with no definite height gets the height of the highest row. Thus `1fr` makes all the rows as high as the highest one.
@@ -245,11 +248,11 @@ Note about YAML: a value that starts with `{` must have quotes (`'{space.2}'`). 
 Each step is a **patch on the base**. A step writes only the values that it sets. If more than one step matches, the cascade of the browser decides. The later step in [the step order](#the-step-order) wins, one property at a time. A step does not inherit from the previous step. A step never depends on the match of another step.
 
 - Only the steps that set `gap`, `padding`, `areas`, `cols`, `rows`, `css`, or a `flow` entry write them.
-- A step can set `areas` and not set `cols` or `rows`. Then the step writes calculated tracks for the missing axis (refer to [Tracks](#tracks)). These tracks replace the tracks of earlier steps. Thus old tracks cannot conflict with an area map of a different size.
+- A step can set `areas` and not set `cols` or `rows`. Then the step keeps the tracks that apply at its sizes when their count agrees with its area map. Else it writes calculated tracks for that axis (refer to [Tracks](#tracks)). Thus old tracks cannot conflict with an area map of a different size.
 - A step can set `cols` or `rows` and not set `areas`. Then the step writes only the tracks.
 - The **active area map** at a container size is the map of the last step that matches and sets `areas`.
 
-**One winner.** At each size, each property must have one clear winner. Of the steps that match and set the property, the winner is the step that is inside all the others. If two steps set the same property, both match at one size, and neither step is inside the other, the compiler gives an error. The error gives the first size where both steps match. It also gives two fixes:
+**One winner.** At each size, each property must have one clear winner. Of the steps that match and set the property, the winner is the step that is inside all the others. For a step with OR, only the parts that match at that size count. Thus a step can win where one of its parts is inside the other step. If two steps set the same property, both match at one size, and neither step is inside the other, the compiler gives an error. The error gives the first size where both steps match. It also gives two fixes:
 
 - Add a step for the sizes where both steps match. This step is inside both steps, so it wins there.
 - Change one step so that the two steps do not overlap, for example with a maximum.
@@ -433,20 +436,25 @@ areas: |
 ```
 
 - A variant key at the top level changes the base step: it applies at each size.
-- A variant key in a step changes that step: it applies at the sizes of the step. In the example, `.compact` in `500` applies from 500 px.
+- A variant key in a step changes that step: it applies at the sizes of the step, and it ranks with the step. In the example, `.compact` in `500` applies from 500 px.
 - A variant key holds settings only. It cannot hold `name`, `container`, `breakpoints`, or another variant key. It must set one setting or more.
 - A variant name obeys the identifier rule (`[A-Za-z_][\w-]*`). It must not be `default`, in any letter case.
 - A query key cannot have a variant term: `500 .compact:` is an error. Put `.compact` in the step `500`.
 - A step that holds only variant keys is not a step of the default layout. It does not set `--grid-step`. Thus a variant can change the layout at a size where the default layout has no step.
 - `compileLayout` lists the variants in the order of their first key in the source.
 
-**Inheritance.** A variant starts from the default layout. At each size, a property comes from the last step of the variant that matches and sets it. If no step of the variant sets it, it comes from the default layout, as with no variant. In the example, `compact` has the gap and the columns of the default layout, and its own area maps.
+**Inheritance.** A variant starts from the default layout. A variant key acts as one more step, with the sizes of the step that it is in. It comes in [the step order](#the-step-order) directly after its step. Thus:
 
-Thus a step that you add to the default layout also applies to each variant. If the new step sets `areas`, give it a variant key too where a variant must keep a different area map.
+- It wins over its own step, and over the steps that its step is inside.
+- It loses to the steps that are inside its step, unless they have the same variant key. In the example, a step inside `500` with its own `areas` wins over `.compact` in `500`, until that step gets a `.compact` too.
+- A variant key at the top level ranks with the base step. Every step that sets the same property wins over it.
+- A step that holds only variant keys has a place in the order as a step, but it writes nothing for the default layout.
 
-**Tracks in a variant.** A variant key that sets `areas` without `cols` or `rows` keeps the tracks of the default layout when their count agrees with its area map. When the count does not agree, the variant key gets equal tracks on that axis, as in [Tracks](#tracks). In the example, `.compact` in `500` keeps the two columns of the step `500`. A variant key with one row in place of two gets one row.
+Thus a step that you add to the default layout also applies to each variant where it is the most specific step. If the new step sets `areas`, give it a variant key too where a variant must keep a different area map.
 
-**Cascade.** The steps of a variant win over the default layout. Thus a step of a variant and a step of the default layout do not conflict. The [one-winner rule](#cascade-semantics) applies among the steps of each variant. The compiler examines the track counts of each variant at each size.
+**Tracks in a variant.** A variant key obeys the same rule as a step: when it sets `areas` without `cols` or `rows`, it keeps the tracks that apply at its sizes when their count agrees with its area map, and else it gets calculated tracks on that axis. In the example, `.compact` in `500` keeps the two columns of the step `500`. A variant key with one row in place of two gets one row.
+
+**Cascade.** The [one-winner rule](#cascade-semantics) applies to the steps of the default layout and the variant keys together. A variant key and a step of the default layout that both set a property, match at one size, and are not inside each other are an error. A variant key does not tie with its own step. The compiler examines the track counts of each variant at each size.
 
 **Selection.** The grid element selects a variant with the attribute `data-grid-variant`. With no attribute, or with a name that is not a variant of the layout (also `default`), the default layout applies. Refer to [Variants output](./output.md#variants-output).
 

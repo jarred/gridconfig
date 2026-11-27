@@ -40,17 +40,18 @@ The collapsed panel has the gap and the columns of the default layout. Only its 
 - `.collapsed` at the top level changes the base step. It applies at each size.
 - `.collapsed` in a step changes that step. It applies at the sizes of the step, also with breakpoints, AND and OR.
 - A variant starts from the default layout. Everything that a variant key does not set comes from the default layout.
+- A variant key ranks with its step. It wins over its step and the steps around it, and it loses to the more specific steps inside it, unless they have the same variant key. A variant key at the top level ranks with the base step.
 - A variant key holds settings only. It cannot hold `name`, `container`, `breakpoints` or another variant key.
 - A variant name is an identifier, for example `compact` or `side-by-side`. It cannot be `default`.
 - To change a variant at a size where the default layout has no step, write a step that holds only the variant key. It is not a step of the default layout.
 
 ## Steps that you add later
 
-A step of the default layout also applies to each variant. Thus, when you add a step that sets `areas`, think about each variant. For example, add a step at 600 with an area map that has `body`. The collapsed panel then shows the body at 600, until you add `.collapsed` to that step.
+A step of the default layout also applies to each variant where it is the most specific step. Thus, when you add a step that sets `areas`, think about each variant. For example, add a step at 600 with an area map that has `body`. The collapsed panel then shows the body at 600, until you add `.collapsed` to that step.
 
 ## Tracks
 
-An area map in a variant keeps the columns and the rows of the default layout when their count agrees with the map. In the example, `.collapsed` in `400` keeps the columns `24 160 1fr`. When the count does not agree, the variant gets equal tracks on that axis. The collapsed panel has one row in place of two, so it gets one `auto` row. Set `cols` or `rows` in the variant key to choose other tracks.
+An area map in a variant follows the same rule as a step: it keeps the columns and the rows that apply when their count agrees with the map. In the example, `.collapsed` in `400` keeps the columns `24 160 1fr`. When the count does not agree, the variant gets equal tracks on that axis. The collapsed panel has one row in place of two, so it gets one `auto` row. Set `cols` or `rows` in the variant key to choose other tracks.
 
 ## Areas in a variant
 

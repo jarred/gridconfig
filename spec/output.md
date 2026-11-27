@@ -114,10 +114,10 @@ This is example output for the `hero` example in the [spec overview](./spec.md).
 		}
 	}
 
+	/* 200x200 keeps the two columns of 100x100: the count agrees with its map */
 	@container hero (min-width: 200px) and (min-height: 200px) {
 		[data-grid-layout='hero'] {
 			--grid-gap: var(--space-2);
-			grid-template-columns: repeat(2, minmax(0, 1fr));
 			grid-template-rows: 1fr 40px;
 			grid-template-areas: 'A A' '. B';
 			--grid-step: 200x200;
@@ -135,7 +135,7 @@ This is example output for the `hero` example in the [spec overview](./spec.md).
 
 ## Variants output
 
-The rules of the default layout apply to each variant. The rules of a variant come after them, with the selector `[data-grid-layout="card"]:where([data-grid-variant="compact"])`. `:where()` has zero specificity. Thus the selector has the same specificity as `[data-grid-layout="card"]`, and the variant wins because it comes later. The CSS of a page wins over a variant in the same way as over a layout with no variants.
+The rules of the default layout apply to each variant. The rules of a variant key have the selector `[data-grid-layout="card"]:where([data-grid-variant="compact"])`, and they come directly after the rules of their step. `:where()` has zero specificity. Thus the selector has the same specificity as `[data-grid-layout="card"]`, and the order in the CSS decides, as for two steps. The CSS of a page wins over a variant in the same way as over a layout with no variants.
 
 - The base block of a variant has the settings of its top-level variant key, and `--grid-variant`.
 - Each variant key in a step gives an `@container` block with the conditions of the step. It has only the settings of the variant key, and tracks that the compiler calculates (refer to [Variants](./format.md#variants)). It does not set `--grid-step`.

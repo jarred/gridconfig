@@ -19,22 +19,51 @@ type Plane = {
 	hits: boolean[][];
 	/** True when each size that matches step `a` also matches step `b`. */
 	inside: (a: number, b: number) => boolean;
+	/**
+	 * True when the parts of `a` that match at the point are inside `b`. A part is one alternative
+	 * of an OR key. Thus a key such as `..360 portrait, ..480 landscape` can have one part inside
+	 * one step and the other part inside a different step.
+	 */
+	insideAt: (a: number, b: number, point: number) => boolean;
+	/** True when `a` is inside `b`, or one part of `a` is. Then `a` comes after `b`. */
+	after: (a: number, b: number) => boolean;
 };
 
 function plane(steps: Step[]): Plane {
 	const points = samplePoints(steps.map((s) => s.when));
 	const hits = steps.map((s) => points.map(([w, h]) => matches(s.when, w, h)));
+	// For each step, for each part, the points where the part matches.
+	const parts = steps.map((s) =>
+		(s.when ?? []).map((clause) => points.map(([w, h]) => matches([clause], w, h)))
+	);
 	const memo = new Map<string, boolean>();
+	const within = (hit: boolean[], b: number) => hit.every((h, i) => !h || hits[b][i]);
 	const inside = (a: number, b: number) => {
 		const id = `${a},${b}`;
 		let v = memo.get(id);
 		if (v === undefined) {
-			v = hits[a].every((hit, i) => !hit || hits[b][i]);
+			v = within(hits[a], b);
 			memo.set(id, v);
 		}
 		return v;
 	};
-	return { points, hits, inside };
+	const partMemo = new Map<string, boolean>();
+	const partInside = (a: number, k: number, b: number) => {
+		const id = `${a},${k},${b}`;
+		let v = partMemo.get(id);
+		if (v === undefined) {
+			v = parts[a][k].some(Boolean) && within(parts[a][k], b);
+			partMemo.set(id, v);
+		}
+		return v;
+	};
+	const insideAt = (a: number, b: number, point: number) =>
+		parts[a].length <= 1
+			? inside(a, b)
+			: parts[a].every((hit, k) => !hit[point] || partInside(a, k, b));
+	const after = (a: number, b: number) =>
+		inside(a, b) || (parts[a].length > 1 && parts[a].some((_, k) => partInside(a, k, b)));
+	return { points, hits, inside, insideAt, after };
 }
 
 const lowest = (s: Step, dim: 'w' | 'h') =>
@@ -48,7 +77,7 @@ const lowest = (s: Step, dim: 'w' | 'h') =>
  * `steps` is the base step, then the query steps in source order.
  */
 export function orderSteps(steps: Step[]): Step[] {
-	const { hits, inside } = plane(steps);
+	const { hits, inside, after } = plane(steps);
 	const n = steps.length;
 
 	for (let a = 1; a < n; a++) {
@@ -64,7 +93,7 @@ export function orderSteps(steps: Step[]): Step[] {
 				);
 	}
 
-	const before = steps.map((_, a) => steps.map((_, b) => b !== a && inside(a, b)));
+	const before = steps.map((_, a) => steps.map((_, b) => b !== a && after(a, b)));
 	const rank = (i: number) => [lowest(steps[i], 'w'), lowest(steps[i], 'h'), i];
 	const earlier = (i: number, j: number) => {
 		const [x, y] = [rank(i), rank(j)];
@@ -78,10 +107,27 @@ export function orderSteps(steps: Step[]): Step[] {
 			.map((_, i) => i)
 			.filter((i) => !done.has(i) && before[i].every((b, j) => !b || done.has(j)))
 			.sort(earlier);
+		if (!ready.length) {
+			// Two steps that each have a part inside the other: neither can come first.
+			const left = steps.map((_, i) => i).filter((i) => !done.has(i));
+			const [a, b] =
+				left.flatMap((i) =>
+					left.filter((j) => before[i][j] && before[j][i]).map((j) => [i, j])
+				)[0] ?? left;
+			throw new LayoutError(
+				`${stepLabel(steps[a])} and ${stepLabel(steps[b])} each have a part inside the other, so neither can come first. Split one of them into two steps`,
+				[steps[a].key!]
+			);
+		}
 		placed.push(ready[0]);
 		done.add(ready[0]);
 	}
 	return placed.map((i) => steps[i]);
+}
+
+/** True when each size that matches `a` also matches `b`, or one part of `a` is inside `b`. */
+export function stepInside(a: Step['when'], b: Step['when']): boolean {
+	return plane([{ when: a }, { when: b }]).after(0, 1);
 }
 
 export type Conflict = {
@@ -114,7 +160,7 @@ export const ACTIVE = '--grid-step';
  * the order of two unrelated steps, and that is a conflict.
  */
 export function analyseCascade(steps: Step[], props: Set<string>[]): CascadeReport {
-	const { points, hits, inside } = plane(steps);
+	const { points, hits, insideAt } = plane(steps);
 	const names = new Set(props.flatMap((p) => [...p]));
 	const conflicts: Conflict[] = [];
 	const found = new Set<string>();
@@ -132,7 +178,7 @@ export function analyseCascade(steps: Step[], props: Set<string>[]): CascadeRepo
 			out.set(prop, win);
 			effective[win] = true;
 			for (const other of writers.slice(0, -1)) {
-				if (inside(win, other)) continue;
+				if (insideAt(win, other, pi)) continue;
 				const id = `${prop}|${other}|${win}`;
 				if (found.has(id)) continue;
 				found.add(id);

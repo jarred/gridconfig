@@ -206,8 +206,8 @@ test('selectVariant gives the steps of the variant on the grid element', () => {
 		wide.info.steps.map((s) => [s.key, s.variant ?? null]),
 		[
 			[null, null],
-			['300', null],
 			[null, 'wide'],
+			['300', null],
 			['600', 'wide']
 		]
 	);

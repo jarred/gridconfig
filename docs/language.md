@@ -97,9 +97,9 @@ A minimum is in the range. A maximum is not in the range. At each size, each set
 
 ## Variants
 
-- `.compact` holds what changes in the variant `compact`. At the top level it changes the base step. In a step it changes that step.
+- `.compact` holds what changes in the variant `compact`. At the top level it changes the base step. In a step it changes that step, and it ranks with that step: a more specific step still wins.
 - Everything that a variant key does not set comes from the default layout.
-- An area map in a variant keeps the tracks of the default layout when their count agrees. Else the variant gets equal tracks.
+- An area map, in a step or a variant, keeps the tracks that apply when their count agrees. Else it gets equal tracks.
 - A variant does not change `--grid-step`.
 - `variant="compact"` on `Grid` gives `data-grid-variant="compact"` on the grid element. With no variant, or a name that is not in the file, the default layout applies.
 - A variant hides each area of the layout that its active map does not have.

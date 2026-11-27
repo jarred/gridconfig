@@ -153,6 +153,8 @@ The rule in short: **at each size, each setting has one clear winner.** The winn
 
 Because of this rule, the order of the steps in the file does not matter. Write them in the order that reads best.
 
+**OR keys.** For a key with OR, the compiler looks at each part. A step such as `small: '..360 portrait, ..480x..350 landscape'` can be inside one step with its first part, and inside a different step with its second part. It wins in each, with no tie.
+
 ## What the compiler checks
 
 These mistakes are errors, with the line of the problem:
